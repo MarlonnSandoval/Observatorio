@@ -1,4 +1,4 @@
-<div id="cont-div" class="container container-ficha print-ready">
+<div id="cont-div" class="container container-ficha print-ready" style="padding: 15px 80px;">
   <div class="print-only-header">
     <div class="print-report-bar"> Reporte de tendencia territorial [e2_cp] </div>
   </div>
@@ -1000,41 +1000,39 @@
         <div class="text-center"><a style="cursor: pointer;"><b>Ver más</b></a></div>
       </div>
       <hr>
-      <div _ngcontent-ng-c4195292136="" class="comments">
-        <h3 _ngcontent-ng-c4195292136="" class="comments-title">Comentarios</h3>
-        <div _ngcontent-ng-c4195292136="" role="alert" class="alert alert-primary"><i _ngcontent-ng-c4195292136=""
-            aria-hidden="true" class="fa fa-exclamation-triangle"></i><span _ngcontent-ng-c4195292136=""
+      <div class="comments">
+        <h3 class="comments-title">Comentarios</h3>
+        <div role="alert" class="alert alert-primary"><i aria-hidden="true" class="fa fa-exclamation-triangle"></i><span
             class="comments-caveat"> Al dejar un comentario se mantendrán en privacidad el correo electrónico y
             apellidos.</span></div>
-        <form _ngcontent-ng-c605257340="" novalidate="" class="my-4 ng-untouched ng-pristine ng-invalid">
-          <div _ngcontent-ng-c605257340="" class="row">
-            <div _ngcontent-ng-c605257340="" class="col-6"><input _ngcontent-ng-c605257340="" type="text"
-                formcontrolname="username" placeholder="Nombre(s)"
+        <form novalidate="" class="my-4 ng-untouched ng-pristine ng-invalid">
+          <div class="row">
+            <div class="col-6"><input type="text" formcontrolname="username" placeholder="Nombre(s)"
                 class="form-control ng-untouched ng-pristine ng-invalid"></div>
-            <div _ngcontent-ng-c605257340="" class="col-6"><input _ngcontent-ng-c605257340="" type="text"
-                formcontrolname="lastname" placeholder="Apellido paterno"
+            <div class="col-6"><input type="text" formcontrolname="lastname" placeholder="Apellido paterno"
                 class="form-control ng-untouched ng-pristine ng-invalid"></div>
           </div>
-          <div _ngcontent-ng-c605257340="" class="row mt-2">
-            <div _ngcontent-ng-c605257340="" class="col-6"><input _ngcontent-ng-c605257340="" type="text"
-                formcontrolname="surname" placeholder="Apellido materno"
+          <div class="row mt-2">
+            <div class="col-6"><input type="text" formcontrolname="surname" placeholder="Apellido materno"
                 class="form-control ng-untouched ng-pristine ng-invalid"></div>
-            <div _ngcontent-ng-c605257340="" class="col-6"><input _ngcontent-ng-c605257340="" type="email"
-                formcontrolname="email" placeholder="Correo electrónico"
+            <div class="col-6"><input type="email" formcontrolname="email" placeholder="Correo electrónico"
                 class="form-control ng-untouched ng-pristine ng-invalid"></div>
           </div>
-          <div _ngcontent-ng-c605257340="" class="row mt-2">
-            <div _ngcontent-ng-c605257340="" class="col-12"><textarea _ngcontent-ng-c605257340="" formcontrolname="body"
-                rows="10" placeholder="Comentario" class="form-control ng-untouched ng-pristine ng-invalid"></textarea>
+          <div class="row mt-2">
+            <div class="col-12"><textarea formcontrolname="body" rows="10" placeholder="Comentario"
+                class="form-control ng-untouched ng-pristine ng-invalid"></textarea>
             </div>
           </div>
-          <div _ngcontent-ng-c605257340="" class="my-2"><button _ngcontent-ng-c605257340="" type="submit"
-              class="btn btn-success btn-sm mr-2" disabled=""> Comentar </button></div>
+          <div class="my-2"><button type="submit" class="btn btn-success btn-sm mr-2" disabled=""> Comentar </button>
+          </div>
         </form>
-        <div _ngcontent-ng-c4195292136="" class="comments-container"></div>
+        <div class="comments-container"></div>
       </div>
     </div>
-    <div class="no-print col-lg-2 col-12 ficha-right-sidebar"><button class="btn-download-pdf no-print"><i
-          class="fa-solid fa-file-pdf"></i> Descargar ficha técnica PDF </button></div>
+    <div class="no-print col-lg-2 col-12 ficha-right-sidebar" style="display: flex; flex-direction: column; gap: 30px;">
+      <button class="btn-download-pdf no-print"><i class="fa-solid fa-file-pdf"></i> Descargar ficha técnica PDF
+      </button>
+      <img src="assets/img/info.png" alt="" style="height: 450px; width: 300px;">
+    </div>
   </div>
 </div>
