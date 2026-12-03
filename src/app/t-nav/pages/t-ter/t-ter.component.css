@@ -21,7 +21,9 @@
   border: 1px solid #e2e8f0;
 }
 
-.tool-explainer-item:last-child { border-bottom: none; }
+.tool-explainer-item:last-child {
+  border-bottom: none;
+}
 
 .tool-explainer-icon {
   font-size: 1.3rem;
@@ -43,7 +45,9 @@
   line-height: 1.45;
 }
 
-.tool-explainer-link { color: #2a68a2; }
+.tool-explainer-link {
+  color: #2a68a2;
+}
 
 /* ===================================================
    Encabezado
@@ -59,7 +63,9 @@
   height: auto;
 }
 
-.text-navy { color: #1b365d; }
+.text-navy {
+  color: #1b365d;
+}
 
 /* ===================================================
    Hero / Carrusel
@@ -71,13 +77,11 @@
 
 .hero-overlay {
   max-width: 480px;
-  background: linear-gradient(
-    90deg,
-    rgba(15, 58, 107, 0.94) 0%,
-    rgba(15, 58, 107, 0.88) 45%,
-    rgba(15, 58, 107, 0.15) 85%,
-    rgba(15, 58, 107, 0) 100%
-  );
+  background: linear-gradient(90deg,
+      rgba(15, 58, 107, 0.94) 0%,
+      rgba(15, 58, 107, 0.88) 45%,
+      rgba(15, 58, 107, 0.15) 85%,
+      rgba(15, 58, 107, 0) 100%);
 }
 
 .hero-indicators [data-bs-target] {
@@ -88,7 +92,7 @@
 }
 
 /* ===================================================
-   Mapa SVG  — SIN CAMBIOS
+   Mapa SVG — SIN CAMBIOS
    =================================================== */
 .map-ut {
   width: 100%;
@@ -105,8 +109,13 @@
   transition: fill 0.2s ease;
 }
 
-.map-region:hover { fill: #003486; }
-.map-region.active { fill: #003486; }
+.map-region:hover {
+  fill: #003486;
+}
+
+.map-region.active {
+  fill: #003486;
+}
 
 .map-tooltip {
   position: absolute;
@@ -143,7 +152,9 @@
   margin: 1.5rem auto 0;
 }
 
-.tool-explainer-panel--row { flex-direction: row; }
+.tool-explainer-panel--row {
+  flex-direction: row;
+}
 
 .tool-explainer-panel--row .tool-explainer-item {
   flex: 1 1 0;
@@ -178,7 +189,9 @@
   margin-bottom: 8px;
 }
 
-.sectorial-onboarding-badge i { font-size: 0.8rem; }
+.sectorial-onboarding-badge i {
+  font-size: 0.8rem;
+}
 
 .sectorial-onboarding-title {
   font-size: 1.3rem;
@@ -195,10 +208,12 @@
   line-height: 1.65;
 }
 
-.sectorial-onboarding-desc strong { color: #1b365d; }
+.sectorial-onboarding-desc strong {
+  color: #1b365d;
+}
 
 /* ===================================================
-   Lista deslizable de territorios — SIN CAMBIOS
+   Lista deslizable de territorios
    =================================================== */
 .region-strip {
   padding: 0.9rem 1.25rem 1rem;
@@ -225,7 +240,9 @@
   padding-bottom: 2px;
 }
 
-.region-strip-scroller::-webkit-scrollbar { height: 3px; }
+.region-strip-scroller::-webkit-scrollbar {
+  height: 3px;
+}
 
 .region-strip-scroller::-webkit-scrollbar-thumb {
   background: #cbd5e1;
@@ -233,38 +250,58 @@
 }
 
 .region-chip {
-  flex: 0 0 auto;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  scroll-snap-align: start;
-  padding: 0.5rem 0.9rem;
+  gap: 6px;
+  flex-shrink: 0;
+  padding: 0.4rem 0.82rem;
   border: 1px solid #e2e8f0;
   border-radius: 999px;
-  background: #ffffff;
+  background: #f8fafc;
   color: #334155;
-  font-size: 0.88rem;
-  font-weight: 600;
-  white-space: normal;
-  word-break: break-word;
-  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
 }
 
 .region-chip:hover,
 .region-chip:focus-visible {
-  border-color: #2a68a2;
-  color: #2a68a2;
+  background: #eef4fb;
+  border-color: #93b8dc;
+  color: #1b365d;
   outline: 0;
 }
 
 .region-chip.active {
+  background: #3b69ae;
+  border-color: #3b69ae;
+  color: #ffffff;
+  font-weight: 600;
+  padding: 0.45rem 0.95rem;
+  margin-right: 10px;
+}
+
+/* .region-chip.active::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: #60a5fa;
+  flex-shrink: 0;
+} */
+
+.region-chip.active:hover,
+.region-chip.active:focus-visible {
   background: #2a68a2;
   border-color: #2a68a2;
   color: #ffffff;
 }
 
 /* ===================================================
-   Hexágonos interactivos — REEMPLAZADO
-   igual que global-nacional
+   Hexágonos interactivos
    =================================================== */
 #hexas-global {
   width: 100%;
@@ -312,20 +349,20 @@
 }
 
 /* ===================================================
-   Tarjetas de artículos — igual que global-nacional
+   Tarjetas de artículos
    =================================================== */
-.tendencia-card{
-    display: flex;
-    gap: 10px;
-    height: 100%;
-    padding: 5px 10px;
-    align-items: center;
-    background: #fff;
-    color: #212529;
-    text-decoration: none;
-    border: 2px solid var(--chip-color, #2a68a2);
-    border-radius: 10px;
-    transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+.tendencia-card {
+  display: flex;
+  gap: 10px;
+  height: 100%;
+  padding: 5px 10px;
+  align-items: center;
+  background: #fff;
+  color: #212529;
+  text-decoration: none;
+  border: 2px solid var(--chip-color, #2a68a2);
+  border-radius: 10px;
+  transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .tendencia-card:hover,
@@ -336,16 +373,16 @@
   outline: none;
 }
 
-.tendencia-icono{
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 21px;
-    height: 40px;
-    border-radius: 50%;
-    font-size: 1.2rem;
-    color: var(--chip-color, black);
-    flex-shrink: 0;
+.tendencia-icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 21px;
+  height: 40px;
+  border-radius: 50%;
+  font-size: 1.2rem;
+  color: var(--chip-color, black);
+  flex-shrink: 0;
 }
 
 .tendencia-titulo {
@@ -394,7 +431,9 @@
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.04);
 }
 
-.article-link-card:last-child { margin-bottom: 0; }
+.article-link-card:last-child {
+  margin-bottom: 0;
+}
 
 .article-link-card:hover {
   transform: translateX(4px);
@@ -436,29 +475,37 @@
 }
 
 /* ===================================================
-   Banda horizontal de territorios (reemplaza sidebar)
+   Banda horizontal de territorios (1 sola fila limpia)
    =================================================== */
 .region-strip-scroller-h {
   display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
   overflow-x: auto;
   overflow-y: hidden;
-  padding-bottom: 4px;
+  padding: 8px 28px 12px 2px;
 }
 
 .region-strip-scroller-h::-webkit-scrollbar {
-  height: 3px;
+  height: 8px;
 }
 
 .region-strip-scroller-h::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #a3a3a3;
   border-radius: 999px;
 }
 
-@media (max-width: 991.98px) {
-  .region-strip-scroller-h {
-    flex-wrap: nowrap;
-  }
+.region-strip-scroller-h::-webkit-scrollbar-thumb:hover {
+  background: #636363;
+}
+
+.cerrar {
+  color: #6C757D;
+  border-radius: 25px;
+  border-color: #6C757D;
+}
+
+.cerrar:hover {
+  background-color: #6C757D;
+  color: white;
 }

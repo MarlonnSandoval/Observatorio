@@ -864,11 +864,11 @@ td .d-flex.flex-column {
   overflow-y: auto;
   overflow-x: hidden;
   max-height: auto;
-  padding-right: 2px;
+  padding-right: 8px;
 }
 
 .region-strip-scroller::-webkit-scrollbar {
-  height: 3px;
+  height: 4px;
 }
 
 .region-strip-scroller::-webkit-scrollbar-thumb {

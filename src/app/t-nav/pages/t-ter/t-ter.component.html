@@ -100,27 +100,20 @@
   <!-- Vista con región seleccionada -->
   <div *ngIf="hasSelection">
 
-    <!-- ── Fila superior: nombre + navegador de territorios ── -->
-    <div class="d-flex align-items-center justify-content-between mb-3 gap-2 flex-wrap">
-      <h2 class="fw-bold text-dark mb-0">{{ selectedRegion }}</h2>
-      <div class="d-flex gap-2 align-items-center">
-        <button type="button" class="btn btn-sm btn-outline-danger" (click)="resetearFiltroGlobal()"
-          aria-label="Cerrar panel">
-          <i class="bi bi-x-lg"></i>
-        </button>
-      </div>
-    </div>
-
     <!-- ── Banda horizontal de territorios ── -->
     <div class="card border-0 shadow-sm mb-4 px-3 py-2">
-      <div class="mb-2">
+      <div class="d-flex justify-content-between align-items-center mb-2 gap-2">
         <span class="region-strip-title">Territorios disponibles</span>
+        <button type="button" class="btn cerrar" (click)="resetearFiltroGlobal()"
+          aria-label="Cerrar panel">
+          Regresar al Mapa
+        </button>
       </div>
-      <div class="region-strip-scroller-h">
+      <div #stripScroller class="region-strip-scroller-h region-strip-single-row">
         <ng-container *ngFor="let region of regions">
           <button *ngIf="region.name !== 'Zoom Lines'" type="button" class="region-chip"
-            [class.active]="selectedRegion === region.name" [attr.aria-pressed]="selectedRegion === region.name"
-            (click)="selectRegion(region.name)">
+            [class.active]="selectedRegion === region.name" [style.order]="selectedRegion === region.name ? -1 : 1"
+            [attr.aria-pressed]="selectedRegion === region.name" (click)="selectRegion(region.name)">
             {{ region.name }}
           </button>
         </ng-container>
@@ -248,7 +241,7 @@
           </div>
 
           <div class="tendencias-vacio" *ngIf="articulosFiltrados.length === 0">
-            No hay artículos para el territorio <strong>{{ selectedRegion }}</strong>.
+            No se encontraron artículos registrados
           </div>
         </div>
 

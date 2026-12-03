@@ -332,3 +332,14 @@
   color: #64748b;
   font-size: 0.78rem;
 }
+
+.cerrar {
+  color: #6C757D;
+  border-radius: 25px;
+  border-color: #6C757D;
+}
+
+.cerrar:hover {
+  background-color: #6C757D;
+  color: white;
+}

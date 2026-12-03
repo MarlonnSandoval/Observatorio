@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ElementRef, ViewChild } from '@angular/core';
 import { MAP_REGIONS, MapRegionPath } from './map-regions.data';
 import { ARTICLES_DATABASE, Articulo, RegionArticulos } from './articles-database.data';
 import { PaginatorState } from 'primeng/paginator';
@@ -62,6 +62,7 @@ const HERO_SLIDES = [
 })
 export class TTerComponent {
 
+  @ViewChild('stripScroller') stripScroller?: ElementRef<HTMLElement>;
   // ── Hexágonos de temática ─────────────────
   readonly tematicasHex: TematicaHex[] = TEMATICAS_HEX;
 
@@ -183,7 +184,6 @@ export class TTerComponent {
     return { border: '#bababa', badgeBg: 'rgb(232, 242, 255)', badgeText: '#000000' };
   }
 
-  // ── Selección de región ───────────────────
   selectRegion(regionName: string): void {
     this.selectedRegion = regionName;
     this.regionData = this.articlesDatabase[regionName] || null;
@@ -191,6 +191,12 @@ export class TTerComponent {
       ? Object.keys(this.regionData).filter(k => k !== 'url' && k !== 'urlRegion')
       : [];
     this.construirTablas();
+
+    requestAnimationFrame(() => {
+      if (this.stripScroller?.nativeElement) {
+        this.stripScroller.nativeElement.scrollLeft = 0;
+      }
+    });
   }
 
   onRegionChange(regionName: string | null): void {

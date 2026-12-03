@@ -45,7 +45,7 @@ export class TSecComponent implements AfterViewInit, OnChanges {
   @Input() sectorData: ContenidoSector | null = null;
 
   readonly categoriesBase: (keyof ContenidoSector)[] = ['Tendencias'];
-  readonly categoriasElementos: string[] = ['Ambiental', 'Social', 'Económica', 'Tecnológica', 'Política', 'Actitud, valores y ética'];
+  readonly categoriasElementos: string[] = ['Social', 'Ambiental', 'Económica', 'Tecnológica', 'Política', 'Actitud, valores y ética'];
 
   readonly subcategoriasTendencia: { key: SubtipoTendencia; label: string }[] = [
     { key: 'caracterizan', label: 'Tendencias que caracterizan al sector' },

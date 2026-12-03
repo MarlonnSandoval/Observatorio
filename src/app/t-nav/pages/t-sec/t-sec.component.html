@@ -60,12 +60,11 @@
           Elige un sector para comenzar
         </div>
         <h5 class="sectorial-onboarding-title">
-          ¿Qué fuerzas de cambio marcarán en el Perú al 2050?
+          ¿Qué fuerzas de cambio impactarán en el Perú al 2050?
         </h5>
         <p class="sectorial-onboarding-desc">
-          Haz clic en cualquier sector para activar su análisis: verás sus escenarios posibles al 2050, y
-          sus tendencias, riesgos, oportunidades, cartas salvajes y señales debiles para el
-          análisis prospectivo.
+          Haz clic en cualquier sector para visualizar sus tendencias y las tendencias que lo afectan según dimensión
+          temática.
         </p>
       </div>
 
@@ -119,11 +118,16 @@
                   Descargar lista en PDF
                 </button>
               </div>
-              <button type="button" class="btn btn-sm btn-outline-danger" (click)="cerrarPanel()"
-                aria-label="Cerrar panel">
-                <i class="bi bi-x-lg"></i>
+              <button type="button" class="btn cerrar" (click)="cerrarPanel()" aria-label="Cerrar panel">
+                Regresar al selector
               </button>
             </div>
+
+            <p class="text-dark mb-3 small" style="font-size: 0.94rem;">
+              <strong>Temáticas de agrupación:</strong> cada sector organiza sus tendencias en
+              <strong>Ambiental</strong>, <strong>Social</strong>, <strong>Económica</strong>,
+              <strong>Tecnológica</strong>, <strong>Política</strong> y <strong>Actitud, valores y ética</strong>.
+            </p>
 
             <!-- Bloques por temática: cada uno desplegable, con subsecciones "Caracterizan" y "Afectan" -->
             <ng-container *ngFor="let tematica of categoriasElementos; let i = index">
