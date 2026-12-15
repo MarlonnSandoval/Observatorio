@@ -911,3 +911,25 @@ button.vig-etapa { cursor: pointer; }
   border: 1px dashed #cbd5e1;
   border-radius: 8px;
 }
+/* Fases 3 y 4: ampliación del semáforo metodológico. */
+.sem-grid { display: flex; flex-wrap: wrap; gap: .65rem; }
+.sem-item, .vig-kpi { flex: 1 1 130px; padding: 12px; border-radius: 8px; border: 1px solid #e2e8f0; }
+.sem-item strong, .sem-item small, .vig-kpi small, .vig-kpi strong { display: block; }
+.sem-item small { font-size: .8rem; margin-top: 4px; }
+.vig-kpi { background: #f8fafc; }
+.vig-kpi strong { font-size: 1.3rem; color: #173b63; }
+.hp-analisis { border: 1px solid #e2e8f0; border-radius: 8px; padding: 16px; margin-top: 12px; }
+.sem-etiqueta { font-size: .8rem; font-weight: 700; border-radius: 6px; padding: 5px 9px; }
+.alerta-amarilla { background-color: #eab308; border: 2px solid #fff; }
+.alerta-naranja { background-color: #f97316; border: 2px solid #fff; }
+.alerta-pendiente { background-color: #94a3b8; border: 2px solid #fff; }
+.sem-item.alerta-verde,.sem-etiqueta.alerta-verde,.detail-header.alerta-verde,.status-tag.alerta-verde { background: #dcfce7; color: #166534; box-shadow: none; }
+.sem-item.alerta-amarilla,.sem-etiqueta.alerta-amarilla,.detail-header.alerta-amarilla,.status-tag.alerta-amarilla { background: #fef3c7; color: #854d0e; }
+.sem-item.alerta-naranja,.sem-etiqueta.alerta-naranja,.detail-header.alerta-naranja,.status-tag.alerta-naranja { background: #ffedd5; color: #9a3412; }
+.sem-item.alerta-roja,.sem-etiqueta.alerta-roja,.detail-header.alerta-roja,.status-tag.alerta-roja { background: #fee2e2; color: #991b1b; box-shadow:none; }
+.sem-item.alerta-pendiente,.sem-etiqueta.alerta-pendiente,.detail-header.alerta-pendiente,.status-tag.alerta-pendiente { background: #e2e8f0; color: #334155; }
+.radar-legend-wrap { flex-wrap: wrap; gap: 8px; }
+.header-actions { flex-wrap: wrap; }
+.radar-dot:focus-visible { outline: 3px solid #173b63; outline-offset: 3px; }
+@media (max-width: 1000px) { .radar-module-container { padding: 1rem; } .radar-main-content { grid-template-columns: 1fr; } .module-header { align-items: flex-start; flex-wrap: wrap; gap: 12px; } }
+@media (max-width: 430px) { .radar-viewport,.radar-circle { width: 100%; max-width: 360px; } .radar-circle { height: auto; aspect-ratio: 1; } }

@@ -1,0 +1,133 @@
+{
+  "escenarios": {
+    "e1_cal": {
+      "instrumento": "PDRC Callao 2025–2034",
+      "horizonte": "2025–2034",
+      "insumos": [
+        {
+          "tipo": "Escenario",
+          "informacion": "Nueva cepa COVID-19"
+        },
+        {
+          "tipo": "Situación descrita",
+          "informacion": "Aparición y propagación de una nueva enfermedad respiratoria altamente contagiosa, con posibles efectos sobre el sistema sanitario, la economía y otros servicios del territorio."
+        },
+        {
+          "tipo": "Tendencia relacionada",
+          "informacion": "Persistencia de enfermedades transmisibles."
+        },
+        {
+          "tipo": "Riesgo relacionado",
+          "informacion": "Propagación rápida y masiva de enfermedades infecciosas."
+        },
+        {
+          "tipo": "Ámbito territorial",
+          "informacion": "Provincia Constitucional del Callao."
+        },
+        {
+          "tipo": "Horizonte",
+          "informacion": "Horizonte del PDRC 2025–2034."
+        }
+      ],
+      "elementos": [
+        {
+          "elementoId": "t3_cal",
+          "justificacion": "Explica el aumento de eventos respiratorios atípicos."
+        },
+        {
+          "elementoId": "r2_cal",
+          "justificacion": "Describe la dinámica central del escenario."
+        }
+      ]
+    },
+    "e2_cal": {
+      "instrumento": "PDRC Callao 2025–2034",
+      "horizonte": "2025–2034",
+      "insumos": [
+        {
+          "tipo": "Escenario",
+          "informacion": "Escasez hídrica severa"
+        },
+        {
+          "tipo": "Situación descrita",
+          "informacion": "Déficit de agua que limita el abastecimiento de la población y de las actividades productivas."
+        },
+        {
+          "tipo": "Ámbito territorial",
+          "informacion": "Provincia Constitucional del Callao."
+        }
+      ],
+      "elementos": []
+    }
+  },
+  "hechos": [
+    {
+      "id": "HP1",
+      "elementoId": "r2_cal",
+      "tipo": "POTENCIAL",
+      "descripcion": "Comunicación oficial de una nueva cepa o agente con potencial epidémico",
+      "razonamiento": {
+        "aspecto": "Amenazas sanitarias identificadas por las autoridades de salud",
+        "cambio": "Reconocimiento oficial de un agente respiratorio nuevo con potencial epidémico",
+        "manifestacion": "Alerta o comunicado oficial sobre una nueva cepa o agente respiratorio"
+      },
+      "indicador": "Alerta oficial emitida",
+      "lineaBase": "Sin alerta oficial vigente sobre una nueva cepa",
+      "fuente": "Autoridades sanitarias nacionales e internacionales",
+      "periodicidad": "Ante nuevas alertas",
+      "tipoUmbral": "EVENTO",
+      "umbral": "Comunicación oficial de una amenaza transmisible relevante para el país"
+    },
+    {
+      "id": "HP2",
+      "elementoId": "t3_cal",
+      "tipo": "OBSERVABLE",
+      "descripcion": "Aparición o incremento de eventos respiratorios graves inusitados en el Callao",
+      "razonamiento": {
+        "aspecto": "Aparición y comportamiento de eventos epidemiológicos con potencial de propagación",
+        "cambio": "Desviación respecto de los patrones epidemiológicos habituales",
+        "manifestacion": "Aparición o incremento inusual de eventos epidemiológicos, cambios atípicos en su distribución o concentración"
+      },
+      "indicador": "Casos notificados de IRAG inusitada",
+      "lineaBase": "SE 13-2024: 0 casos notificados de IRAG inusitada",
+      "fuente": "DIRESA Callao – Boletín epidemiológico",
+      "periodicidad": "Semanal",
+      "tipoUmbral": "NORMATIVO",
+      "umbral": "Supera la condición inusual según los criterios técnicos de vigilancia epidemiológica"
+    },
+    {
+      "id": "HP3",
+      "elementoId": "r2_cal",
+      "tipo": "POTENCIAL",
+      "descripcion": "Presión sobre la capacidad de atención por cuadros respiratorios graves",
+      "razonamiento": {
+        "aspecto": "Capacidad de respuesta del sistema de salud",
+        "cambio": "Aumento de la presión asistencial respecto del comportamiento habitual",
+        "manifestacion": "Más hospitalizaciones y mayor ocupación por cuadros respiratorios graves"
+      },
+      "indicador": "Hospitalizaciones y ocupación asociadas",
+      "lineaBase": "Ocupación habitual por cuadros respiratorios (por definir con DIRESA)",
+      "fuente": "DIRESA Callao / establecimientos de salud",
+      "periodicidad": "Semanal",
+      "tipoUmbral": "NORMATIVO",
+      "umbral": "Supera la condición de presión sanitaria definida técnicamente para el indicador"
+    },
+    {
+      "id": "HP4",
+      "elementoId": "r2_cal",
+      "tipo": "POTENCIAL",
+      "descripcion": "Transmisión local sostenida del nuevo agente",
+      "razonamiento": {
+        "aspecto": "Circulación local de un agente nuevo",
+        "cambio": "Paso de casos aislados a transmisión sostenida en el territorio",
+        "manifestacion": "Casos confirmados con evidencia de transmisión local"
+      },
+      "indicador": "Casos confirmados con transmisión local",
+      "lineaBase": "Sin casos confirmados de la nueva cepa",
+      "fuente": "DIRESA Callao / CDC-MINSA",
+      "periodicidad": "Ante confirmación",
+      "tipoUmbral": "EVENTO",
+      "umbral": "Confirmación oficial de casos y evidencia de transmisión local"
+    }
+  ]
+}

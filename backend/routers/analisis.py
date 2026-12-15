@@ -1,0 +1,65 @@
+"""Fase 3: persistencia y validacion tecnica de valoraciones y alertas."""
+from datetime import date
+from uuid import uuid4
+from fastapi import APIRouter, Depends, HTTPException
+from config import API_PREFIX
+from schemas import ValoracionHecho, AlertaVigilancia
+from storage import JsonStore, get_store
+from routers.captacion import _exigir_hecho
+
+router = APIRouter(prefix=API_PREFIX, tags=['Fase 3'])
+
+def evidencias(store, territorio, hecho_id):
+    return {e['id']: e for e in (store.leer(territorio, 'captacion') or {}).get('evidencias', []) if e['hechoId'] == hecho_id}
+
+def evaluar(v, ev):
+    return bool(v['estado'] != 'PENDIENTE' and v['criticidad'] != 'Por definir' and v['justificacion'].strip() and v['actualizacion'].strip() and (not v['ruptura'] or v['estado'] == 'ROJO') and any(i in ev for i in v['evidenciaIds']))
+
+@router.get('/{territorio}/valoraciones', response_model=dict[str, ValoracionHecho])
+def obtener(territorio: str, store: JsonStore = Depends(get_store)):
+    datos = store.leer(territorio, 'valoraciones') or {}
+    for hid, v in datos.items():
+        ev = evidencias(store, territorio, hid)
+        v['desactualizada'] = sorted(ev) != v.get('_evidencias_al_guardar', [])
+        v['completa'] = not v['desactualizada'] and evaluar(v, ev)
+    return datos
+
+@router.put('/{territorio}/valoraciones/{hecho_id}', response_model=ValoracionHecho)
+def guardar(territorio: str, hecho_id: str, cuerpo: ValoracionHecho, store: JsonStore = Depends(get_store)):
+    _exigir_hecho(store, territorio, hecho_id)
+    ev = evidencias(store, territorio, hecho_id)
+    v = cuerpo.model_dump()
+    if set(v['evidenciaIds']) - set(ev):
+        raise HTTPException(422, 'Hay evidencias que no pertenecen al hecho precursor')
+    v['desactualizada'] = False
+    v['completa'] = evaluar(v, ev)
+    v['_evidencias_al_guardar'] = sorted(ev)
+    store.modificar(territorio, 'valoraciones', lambda d: {**d, hecho_id: v}, crear=dict)
+    return v
+
+def registrar(territorio, escenario_id, cuerpo, store, emitir):
+    d = store.leer(territorio, 'diseno') or {}
+    escenario = d.get('escenarios', {}).get(escenario_id)
+    if escenario is None:
+        raise HTTPException(404, 'Escenario no encontrado')
+    elementos = {e['elementoId'] for e in escenario['elementos']}
+    hs = [h['id'] for h in d['hechos'] if h['elementoId'] in elementos]
+    vs = obtener(territorio, store)
+    completas = [vs[h] for h in hs if h in vs and vs[h]['completa']]
+    if not completas or (emitir and cuerpo.nivel == 'PENDIENTE') or not cuerpo.corte.strip() or not cuerpo.interpretacion.strip():
+        raise HTTPException(422, 'Completa una valoración sustentada y los campos de la alerta')
+    if len(completas) != len(hs) and cuerpo.situacion != 'En vigilancia – evaluación parcial':
+        raise HTTPException(422, 'La evaluación del escenario aún es parcial')
+    registro = cuerpo.model_dump()
+    registro.update(id=('al-' if emitir else 'res-')+uuid4().hex, fecha=date.today().isoformat())
+    snapshot = {**registro, 'escenarioId': escenario_id, 'valoraciones': {h: vs[h] for h in hs if h in vs}}
+    store.modificar(territorio, 'alertas' if emitir else 'resultados', lambda a: {'items': a.get('items', []) + [snapshot]}, crear=dict)
+    return registro
+
+@router.post('/{territorio}/escenarios/{escenario_id}/alertas', response_model=AlertaVigilancia, status_code=201)
+def alerta(territorio: str, escenario_id: str, cuerpo: AlertaVigilancia, store: JsonStore = Depends(get_store)):
+    return registrar(territorio, escenario_id, cuerpo, store, True)
+
+@router.post('/{territorio}/escenarios/{escenario_id}/resultados', response_model=AlertaVigilancia, status_code=201)
+def resultados(territorio: str, escenario_id: str, cuerpo: AlertaVigilancia, store: JsonStore = Depends(get_store)):
+    return registrar(territorio, escenario_id, cuerpo, store, False)

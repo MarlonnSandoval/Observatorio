@@ -1,5 +1,5 @@
 export type ElementoTipo = 'TENDENCIA' | 'RIESGO' | 'OPORTUNIDAD' | 'EVENTO';
-export type NivelAlerta = 'ROJO' | 'AMBAR' | 'VERDE';
+export type NivelAlerta = 'ROJO' | 'AMBAR' | 'VERDE' | 'NARANJA' | 'AMARILLO' | 'PENDIENTE';
 
 export interface ElementoFuturo {
   id: string;
@@ -120,8 +120,18 @@ export interface ResultadoExterno {
   titulo: string;
   fuente: string;
   nivel: NivelFuente;
-  fecha: string;            // ISO yyyy-MM-dd
+  fecha: string;            // ISO; puede ser parcial (yyyy, yyyy-MM) o vacía si la fuente no la informa
+  tipoFecha?: 'PUBLICACION' | 'DETECCION' | 'DESCONOCIDA';
   fragmento: string;
+  url?: string;
+  doi?: string | null;
+}
+
+/** Respuesta de la búsqueda abierta, ya adaptada para el componente. */
+export interface ResultadoBusqueda {
+  resultados: ResultadoExterno[];
+  avisos: string[];         // limitaciones de la búsqueda
+  errores: string[];        // fuentes que no respondieron
 }
 
 /** Material que el asistente ofrece para un hecho precursor. */
@@ -188,4 +198,27 @@ export interface CapturaTerritorio {
   perfiles: PerfilBusqueda[];
   evidencias: EvidenciaCaptada[];
   senales: SenalHorizonte[];
+}
+// Fase 3: estados de vigilancia (PENDIENTE no equivale a Verde).
+export type EstadoHecho = 'VERDE' | 'AMARILLO' | 'NARANJA' | 'ROJO' | 'PENDIENTE';
+export type CriticidadHecho = 'Por definir' | 'Baja' | 'Media' | 'Alta' | 'Crítica';
+export interface ValoracionHecho {
+  estado: EstadoHecho;
+  criticidad: CriticidadHecho;
+  evidenciaIds: string[];
+  justificacion: string;
+  ruptura: boolean;
+  actualizacion: string;
+  completa?: boolean;          // calculado por el servidor
+  desactualizada?: boolean;    // calculado por el servidor
+}
+export type SituacionEscenario = 'En vigilancia – evaluación parcial' | 'Sin cambio concluyente' | 'Aproximación' | 'Alejamiento' | 'Transformación' | 'Materialización';
+export interface AlertaVigilancia {
+  id: string;
+  nivel: EstadoHecho;
+  situacion: SituacionEscenario;
+  corte: string;
+  interpretacion: string;
+  accion: string;
+  fecha: string;
 }

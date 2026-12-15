@@ -33,7 +33,7 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { DropdownModule } from 'primeng/dropdown';
 import { TooltipModule } from 'primeng/tooltip';
-
+import { HttpClientModule } from '@angular/common/http';
 
 
 import { HeaderComponent } from './components/header/header.component';
@@ -125,7 +125,8 @@ registerLocaleData(localeEsPe);
     ChipModule,
     DialogModule,
     ChartComponent,
-    NgOptimizedImage
+    NgOptimizedImage,
+    HttpClientModule 
 ],
   providers: [{ provide: LOCALE_ID, useValue: 'es-PE' }],
   bootstrap: [AppComponent]
