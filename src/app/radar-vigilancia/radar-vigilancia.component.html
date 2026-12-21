@@ -26,9 +26,13 @@
   <div class="vig-aviso mb-3"><strong>Prototipo del ONP.</strong> Los datos de demostración no constituyen alertas
     oficiales. La Fase 4 corresponde a la entidad responsable del instrumento.</div>
   <p class="small text-danger" role="alert" *ngIf="errorExcel">{{ errorExcel }}</p>
-  <p-tabView [(activeIndex)]="pasoActivo">
-    <p-tabPanel header="PASO 1 · Diseño" [disabled]="false">
-      <div class="row">
+  <div class="vig-aviso mb-3"><strong>Proceso operativo:</strong> 1. Seleccionar territorio e instrumento · 2. Seleccionar escenario y elementos de futuro prioritarios · 3. Identificar y priorizar hechos precursores · 4. Configurar indicador/proxy y estrategia de búsqueda · 5. Captar, registrar y valorar evidencia · 6. Analizar, semaforizar y comunicar alerta. <a href="https://www.gob.pe/institucion/regioncallao/informes-publicaciones/6118781-plan-de-desarrollo-regional-concertado-2025-2034" target="_blank" rel="noopener">PDRC Callao 2025–2034 (fuente indicada)</a>. Diseño propuesto pendiente de cotejo documental.</div><p-tabView [(activeIndex)]="pasoActivo">
+    <p-tabPanel [header]="tituloFase(1)" [disabled]="false">
+      <nav class="diseno-pasos" aria-label="Pasos de la fase 1">
+        <button type="button" *ngFor="let nombre of pasosDiseno; let i = index" [class.actual]="pasoDiseno === i+1" [disabled]="i+1 > pasoDiseno" (click)="pasoDiseno = i+1">{{ i+1 }}. {{ nombre }}</button>
+      </nav>
+      <p class="alert alert-danger" *ngIf="errorServicio">{{ errorServicio }}</p>
+      <div class="row" *ngIf="pasoDiseno === 1">
         <!-- Mapa Selector (Columna Izquierda) -->
         <div class="col-12 col-sm-4 col-md-4 mt-2">
           <div class="map-ut sticky-top">
@@ -59,163 +63,47 @@
           </div>
         </div>
 
-        <!-- Casos del Observatorio + diseño de vigilancia (Columna Derecha) -->
         <div class="col-12 col-md-8">
-          <div class="card shadow-sm h-100 bg-white">
-            <div class="card-body p-4">
-
-              <!-- Señal devuelta desde el escaneo del horizonte (Paso 2) -->
-              <div *ngIf="senalEnRevision"
-                class="vig-aviso mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <div>
-                  <strong>Señal en revisión:</strong> {{ senalEnRevision.titulo }}.
-                  Analiza su relación con los escenarios y define si corresponde incorporarla como elemento de
-                  vigilancia o hecho precursor
-                  (con su indicador y umbral).
-                </div>
-                <button type="button" class="btn btn-outline-primary"
-                  (click)="senalEnRevision = null">Entendido</button>
-              </div>
-
-              <div *ngIf="!hasSelection" class="vig-empty">
-                <h5 class="fw-bold mb-1">Selecciona un territorio</h5>
-                <p class="mb-0 text-secondary">Elige un territorio en el mapa para ver los casos del Observatorio y cómo
-                  se vigilan.</p>
-              </div>
-
-              <div *ngIf="hasSelection && !hasData" class="vig-empty">
-                <h5 class="fw-bold mb-1">{{ selectedRegion }} aún no tiene casos en el Observatorio</h5>
-                <p class="mb-0 text-secondary">Cuando existan fichas de tendencias, riesgos, oportunidades o escenarios,
-                  aparecerán aquí.</p>
-              </div>
-
-              <ng-container *ngIf="hasSelection && hasData">
-                <h5 class="fw-bold mb-1">{{ selectedRegion }}</h5>
-                <div class="alert alert-danger py-2 small" *ngIf="errorServicio">{{ errorServicio }}</div>
-                <p class="small text-muted mb-3">
-                  Casos existentes en el Observatorio. La vigilancia se diseña e inicia desde un
-                  <strong>escenario</strong>;
-                  tendencias, riesgos y oportunidades son los elementos que explican por qué se vigila.
-                </p>
-
-                <!-- Categorías -->
-                <div class="vig-tabs mb-3">
-                  <button type="button" class="vig-tab" *ngFor="let c of categorias" [ngClass]="getClaseCategoria(c)"
-                    [class.active]="c === categoriaActiva" (click)="seleccionarCategoria(c)">
-                    <strong>{{ getCount(c) }}</strong> {{ c | lowercase }}
-                  </button>
-                </div>
-
-                <!-- Casos de la categoría -->
-                <div class="row g-2 mb-4">
-                  <div class="col-12 col-md-6" *ngFor="let f of getFichas(categoriaActiva)">
-                    <button type="button" class="vig-ficha w-100 text-start" [ngClass]="getClaseCategoria(f.categoria)"
-                      [class.active]="f === fichaActiva" (click)="seleccionarFicha(f)">
-                      <span class="vig-tag" [ngClass]="getClaseDiseno(f)">{{ getEtiquetaDiseno(f) }}</span>
-                      <span class="vig-tag" *ngIf="f.periodo">{{ f.periodo }}</span>
-                      <strong class="d-block mt-1">{{ f.titulo }}</strong>
-                    </button>
-                  </div>
-                  <div *ngIf="getCount(categoriaActiva) === 0" class="col-12 text-muted small">
-                    No hay {{ categoriaActiva | lowercase }} registrados para {{ selectedRegion }}.
-                  </div>
-                </div>
-
-                <!-- Detalle del caso seleccionado -->
-                <ng-container *ngIf="fichaActiva as f">
-                  <div class="vig-detalle" [ngClass]="getClaseCategoria(f.categoria)">
-                    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
-                      <div>
-                        <span class="vig-tag">{{ getEtiquetaCategoria(f.categoria) }}</span>
-                        <span class="vig-tag" *ngIf="f.tema">{{ f.tema }}</span>
-                      </div>
-                      <a [href]="f.url" target="_blank" rel="noopener noreferrer" class="small text-decoration-none">Ver
-                        ficha en el Observatorio</a>
-                    </div>
-                    <h4 class="fw-bold mt-2 mb-1">{{ f.titulo }}</h4>
-                    <p class="text-secondary">{{ f.resumen }}</p>
-
-                    <!-- ===== ESCENARIO: las 4 etapas de la Fase 1 ===== -->
-                    <ng-container *ngIf="f.categoria === 'Escenarios'">
-                      <ng-container *ngIf="getDisenoEscenario(f) as d; else sinDisenoEscenario">
-                        <p class="small text-muted">{{ d.instrumento }} · Horizonte {{ d.horizonte }}</p>
-
-                        <!-- Avance -->
-                        <div class="vig-etapas">
-                          <div class="vig-etapa" *ngFor="let n of etapasPaso1; let i = index"
-                            [class.completa]="getEtapasCompletas(f)[i]">
-                            <span class="vig-etapa-num">{{ getEtapasCompletas(f)[i] ? '✓' : i + 1 }}</span>
-                            <span>{{ n }}</span>
-                          </div>
-                        </div>
-
-                        <!-- Etapa 1 -->
-                        <section class="vig-seccion">
-                          <h6 class="vig-seccion-titulo">
-                            Etapa 1 · Recuperar los insumos del plan
-                            <span class="vig-tag"
-                              [ngClass]="getEtapasCompletas(f)[0] ? 'hecho-observable' : 'sin-diseno'">
-                              {{ getEtapasCompletas(f)[0] ? 'Completa' : 'Pendiente' }}</span>
-                          </h6>
-                          <p class="small text-muted">Se reutiliza lo que ya existe en el plan aprobado; no se repite el
-                            análisis prospectivo.</p>
-                          <div class="table-responsive" *ngIf="d.insumos.length > 0">
-                            <table class="table table-sm vig-tabla">
-                              <thead>
-                                <tr>
-                                  <th style="width: 30%">Tipo de insumo</th>
-                                  <th>Información recuperada del plan</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                <tr *ngFor="let i of d.insumos">
-                                  <td><strong>{{ i.tipo }}</strong></td>
-                                  <td>{{ i.informacion }}</td>
-                                </tr>
-                              </tbody>
-                            </table>
-                          </div>
-                          <div *ngIf="d.insumos.length === 0" class="vig-aviso">Aún no se recuperaron los insumos del
-                            plan.</div>
-                        </section>
-
-                        <!-- Etapa 2 -->
-                        <section class="vig-seccion">
-                          <h6 class="vig-seccion-titulo">
-                            Etapa 2 · Reconstruir la secuencia lógica del escenario
-                            <span class="vig-tag"
-                              [ngClass]="getEtapasCompletas(f)[1] ? 'hecho-observable' : 'sin-diseno'">
-                              {{ getEtapasCompletas(f)[1] ? 'Completa' : 'Pendiente' }}</span>
-                          </h6>
-                          <p class="small text-muted">
-                            Solo se vinculan los elementos de futuro que aportan para anticipar cambios en la
-                            trayectoria del escenario.
-                            Selecciona uno para ver los hechos que se derivan de él.
-                          </p>
-                          <ng-container *ngIf="d.elementos.length > 0; else sinElementos">
-                            <button type="button" class="vig-nodo w-100 text-start"
-                              *ngFor="let e of getElementosEscenario(f)"
-                              [ngClass]="getClaseCategoria(e.ficha.categoria)"
-                              [class.active]="elementoResaltado === e.ficha.id"
-                              [class.atenuado]="estaAtenuado(e.ficha.id)" (click)="alternarElemento(e.ficha.id)">
-                              <span class="vig-tag">{{ getEtiquetaCategoria(e.ficha.categoria) }}</span>
-                              <strong class="d-block">{{ e.ficha.titulo }}</strong>
-                              <small class="text-muted">Por qué es pertinente: {{ e.justificacion }}</small>
-                            </button>
-                            <div class="vig-flecha">↓ configuran el escenario «{{ f.titulo }}»</div>
-                          </ng-container>
-                          <ng-template #sinElementos>
-                            <div class="vig-aviso">Aún no se vincularon elementos de futuro a este escenario.</div>
-                          </ng-template>
-                        </section>
-
+          <div class="vig-detalle">
+            <h5>Seleccionar territorio e instrumento</h5>
+            <label>Instrumento de planeamiento</label>
+            <select class="form-select" [(ngModel)]="instrumentoElegido" [disabled]="!instrumentosDisponibles.length">
+              <option value="">Seleccionar instrumento</option>
+              <option *ngFor="let instrumento of instrumentosDisponibles" [value]="instrumento">{{ instrumento }}</option>
+            </select>
+            <p class="small text-muted mt-2" *ngIf="!instrumentosDisponibles.length">No hay instrumentos registrados para el territorio seleccionado.</p>
+            <button class="btn btn-primary mt-3" type="button" [disabled]="!instrumentoElegido" (click)="continuarContexto()">Entrar al módulo de vigilancia</button>
+          </div>
+        </div>
+      </div>
+      <section class="vig-detalle" *ngIf="pasoDiseno === 2">
+        <h5>Seleccionar escenario y elementos de futuro prioritarios</h5>
+        <p class="small text-muted">{{ selectedRegion }} · {{ instrumentoElegido }}</p>
+        <label>Escenario</label>
+        <select class="form-select mb-3" [ngModel]="fichaActiva" (ngModelChange)="seleccionarFicha($event)">
+          <option [ngValue]="null">Seleccionar escenario</option>
+          <option *ngFor="let f of escenariosInstrumento" [ngValue]="f">{{ f.titulo }}</option>
+        </select>
+        <ng-container *ngIf="fichaActiva as f">
+          <div class="row g-3" *ngIf="getDisenoEscenario(f) as d">
+            <div class="col-md-5"><h6>{{ f.titulo }}</h6><p>{{ f.resumen }}</p><p>Horizonte: {{ d.horizonte }}</p>
+              <details><summary>Etapa 1 · Recuperar insumos existentes</summary><p *ngFor="let i of d.insumos"><strong>{{ i.tipo }}:</strong> {{ i.informacion }}</p></details>
+            </div>
+            <div class="col-md-7"><h6>Etapa 2 · Reconstruir la secuencia lógica del escenario</h6>
+              <label class="vig-nodo w-100" *ngFor="let e of getElementosEscenario(f)"><input type="checkbox" [checked]="elementosPriorizados.includes(e.ficha.id)" (change)="alternarPrioridadElemento(e.ficha.id)"> {{ e.ficha.titulo }}<small class="d-block text-muted">{{ e.justificacion }}</small></label>
+            </div>
+          </div>
+        </ng-container>
+        <div class="vig-acciones"><button class="btn btn-outline-primary" (click)="pasoDiseno = 1">Volver</button><button class="btn btn-primary" [disabled]="!elementosPriorizados.length || !getEtapasCompletas(fichaActiva)[0]" (click)="pasoDiseno = 3">Continuar</button></div>
+      </section>
+      <section class="vig-detalle" *ngIf="pasoDiseno === 3">
                         <!-- Etapa 3 -->
                         <section class="vig-seccion">
                           <h6 class="vig-seccion-titulo">
-                            Etapa 3 · Identificar hechos precursores
+                            Etapa 3 · Identificar hechos precursores observables y potenciales
                             <span class="vig-tag"
-                              [ngClass]="getEtapasCompletas(f)[2] ? 'hecho-observable' : 'sin-diseno'">
-                              {{ getEtapasCompletas(f)[2] ? 'Completa' : 'Pendiente' }}</span>
+                              [ngClass]="getEtapasCompletas(fichaActiva)[2] ? 'hecho-observable' : 'sin-diseno'">
+                              {{ getEtapasCompletas(fichaActiva)[2] ? 'Completa' : 'Pendiente' }}</span>
                           </h6>
                           <p class="small text-muted">
                             El hecho precursor no repite la tendencia o el riesgo: expresa qué tendría que empezar a
@@ -224,126 +112,37 @@
                             sin evidencia suficiente;
                             puede pasar a observable.
                           </p>
-                          <div class="vig-nodo vig-hecho" *ngFor="let h of getHechos(f)"
-                            [class.atenuado]="estaAtenuado(h.elementoId)">
-                            <strong>{{ h.id }}</strong>
-                            <span class="vig-tag" [ngClass]="getClaseTipoHecho(h.tipo)">{{ h.tipo | titlecase }}</span>
-                            <div>{{ h.descripcion }}</div>
-                            <small class="text-muted d-block">Deriva de: {{ getTituloElemento(h.elementoId) }}</small>
-                            <button type="button" class="vig-link" (click)="alternarRazonamiento(h.id)">
-                              {{ hechoRazonamiento === h.id ? 'Ocultar razonamiento' : 'Ver razonamiento' }}
-                            </button>
-                            <ol class="vig-razon" *ngIf="hechoRazonamiento === h.id">
-                              <li><strong>Aspecto relevante:</strong> {{ h.razonamiento.aspecto }}</li>
-                              <li><strong>Cambio de trayectoria:</strong> {{ h.razonamiento.cambio }}</li>
-                              <li><strong>Manifestación anticipatoria:</strong> {{ h.razonamiento.manifestacion }}</li>
-                              <li><strong>Hecho precursor:</strong> {{ h.descripcion }}</li>
-                            </ol>
-                          </div>
-                          <div *ngIf="getHechos(f).length === 0" class="vig-aviso">Aún no se identificaron hechos
-                            precursores.</div>
-                        </section>
-
-                        <!-- Etapa 4 -->
-                        <section class="vig-seccion">
-                          <h6 class="vig-seccion-titulo">
-                            Etapa 4 · Definir indicadores, fuentes, periodicidad y umbrales
-                            <span class="vig-tag"
-                              [ngClass]="getEtapasCompletas(f)[3] ? 'hecho-observable' : 'sin-diseno'">
-                              {{ getEtapasCompletas(f)[3] ? 'Completa' : 'Pendiente' }}</span>
-                          </h6>
-                          <p class="small text-muted">
-                            El indicador se elige por su capacidad de observar el hecho, no por su disponibilidad.
-                            En hechos potenciales el umbral puede ser una condición cualitativa verificable.
-                          </p>
-                          <div class="table-responsive" *ngIf="getHechos(f).length > 0">
-                            <table class="table table-sm vig-tabla">
-                              <thead>
-                                <tr>
-                                  <th>Hecho</th>
-                                  <th>Indicador o proxy</th>
-                                  <th>Línea base</th>
-                                  <th>Fuente</th>
-                                  <th>Periodicidad</th>
-                                  <th>Tipo de umbral</th>
-                                  <th>Umbral o condición de alerta</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                <tr *ngFor="let h of getHechos(f)" [class.atenuado]="estaAtenuado(h.elementoId)">
-                                  <td><strong>{{ h.id }}</strong></td>
-                                  <td>{{ h.indicador }}</td>
-                                  <td>{{ h.lineaBase }}</td>
-                                  <td>{{ h.fuente }}</td>
-                                  <td>{{ h.periodicidad }}</td>
-                                  <td>{{ getEtiquetaUmbral(h.tipoUmbral) }}</td>
-                                  <td>{{ h.umbral }}</td>
-                                </tr>
-                              </tbody>
-                            </table>
-                          </div>
-                          <div *ngIf="getHechos(f).length === 0" class="vig-aviso">Primero se necesitan los hechos
-                            precursores (etapa 3).</div>
+                          <div class="table-responsive"><table class="table table-sm vig-tabla">
+                            <thead><tr><th>Seleccionar</th><th>Hecho precursor</th><th>Tipo</th><th>Prioridad</th><th>Necesidad de información</th></tr></thead>
+                            <tbody><tr *ngFor="let h of candidatos">
+                              <td><input type="checkbox" [checked]="hechosPriorizados.includes(h.id)" (change)="alternarHechoPrioritario(h.id)"></td>
+                              <td>{{ h.descripcion }}<small class="d-block text-muted">{{ getTituloElemento(h.elementoId) }}</small></td>
+                              <td>{{ h.tipo | titlecase }}</td>
+                              <td><select class="form-select form-select-sm" [ngModel]="prioridades[h.id] || 'Alta'" (ngModelChange)="prioridades[h.id] = $event"><option>Alta</option><option>Media</option><option>Baja</option></select></td>
+                              <td><select class="form-select form-select-sm" [ngModel]="necesidades[h.id] || 'Sí'" (ngModelChange)="necesidades[h.id] = $event"><option>Sí</option><option>No</option></select></td>
+                            </tr></tbody></table></div>
+                          <p *ngIf="!candidatos.length">Selecciona elementos de futuro en la etapa 2.</p>
                         </section>
 
                         <div class="vig-acciones">
-                          <span class="small text-muted">Escenario → elemento de futuro → hecho precursor → indicador →
-                            umbral</span>
+                          <span class="small text-muted">Escenario → elemento de futuro → hecho precursor</span>
                           <div class="d-flex gap-2">
-                            <button type="button" class="btn btn-outline-primary" [disabled]="getHechos(f).length === 0"
+                            <button type="button" class="btn btn-outline-primary" [disabled]="!puedeIniciar"
                               (click)="descargarFicha()">Descargar matriz de diseño (.xlsx)</button>
                             <button type="button" class="btn btn-primary" [disabled]="!puedeIniciar"
-                              (click)="iniciarVigilancia()">Iniciar vigilancia (Paso 2)</button>
+                              (click)="iniciarVigilancia()">Iniciar vigilancia (Fase 2)</button>
                           </div>
                         </div>
                         <p *ngIf="!puedeIniciar" class="small text-muted text-end mt-2 mb-0">
-                          Completa las 4 etapas para iniciar la vigilancia ({{ getAvance(f) }} de 4).
+                          Completa las 3 etapas para iniciar la vigilancia ({{ getAvance(fichaActiva) }} de 3).
                         </p>
-                      </ng-container>
-                      <ng-template #sinDisenoEscenario>
-                        <div class="vig-aviso">
-                          Este escenario aún no tiene diseño de vigilancia. El Ceplan lo iniciará recuperando los
-                          insumos del plan.
-                        </div>
-                      </ng-template>
-                    </ng-container>
-
-                    <!-- ===== TENDENCIA / RIESGO / OPORTUNIDAD ===== -->
-                    <ng-container *ngIf="f.categoria !== 'Escenarios'">
-                      <h6 class="vig-subtitulo">Escenarios que lo utilizan</h6>
-                      <button type="button" class="vig-nodo w-100 text-start cat-escenarios"
-                        *ngFor="let s of getEscenariosDeElemento(f)" (click)="irAFicha(s)">
-                        <span class="vig-tag">Escenario</span>
-                        <strong class="d-block">{{ s.titulo }}</strong>
-                      </button>
-                      <p *ngIf="getEscenariosDeElemento(f).length === 0" class="small text-muted">
-                        Aún no está vinculado a un escenario con diseño de vigilancia.
-                      </p>
-                      <div class="vig-aviso">
-                        Un elemento de futuro no se vigila por sí solo: se vigila el escenario del que forma parte.
-                        Sus hechos precursores se gestionan desde el escenario.
-                      </div>
-                      <ng-container *ngIf="getHechos(f).length > 0">
-                        <h6 class="vig-subtitulo mt-3">Hechos precursores derivados</h6>
-                        <div class="vig-nodo vig-hecho" *ngFor="let h of getHechos(f)">
-                          <strong>{{ h.id }}</strong>
-                          <span class="vig-tag" [ngClass]="getClaseTipoHecho(h.tipo)">{{ h.tipo | titlecase }}</span>
-                          <div>{{ h.descripcion }}</div>
-                        </div>
-                      </ng-container>
-                    </ng-container>
-                  </div>
-                </ng-container>
-              </ng-container>
-            </div>
-          </div>
-        </div>
-      </div>
+        <button class="btn btn-outline-primary" (click)="pasoDiseno = 2">Volver</button>
+      </section>
     </p-tabPanel>
-    <p-tabPanel header="PASO 2 · Captación" [disabled]="!puedeIrAPaso2">
+    <p-tabPanel [header]="tituloFase(2)" [disabled]="!puedeIrAPaso2">
       <ng-container *ngIf="fichaVigilada as fv">
 
-        <!-- Contexto heredado del Paso 1 -->
+        <!-- Contexto heredado del Fase 1 -->
         <div class="vig-contexto" [ngClass]="getClaseCategoria(fv.categoria)">
           <div>
             <span class="vig-tag">{{ getEtiquetaCategoria(fv.categoria) }}</span>
@@ -354,14 +153,18 @@
               {{ totalEvidencias }} evidencias captadas
             </small>
           </div>
-          <button type="button" class="btn btn-outline-primary" (click)="volverAPaso1()">Volver al Paso 1</button>
+          <button type="button" class="btn btn-outline-primary" (click)="volverAPaso1()">Volver al Fase 1</button>
         </div>
 
+        <nav class="diseno-pasos" aria-label="Pasos de la fase 2">
+          <button type="button" [class.actual]="pasoCaptacion === 4" (click)="pasoCaptacion = 4; pestanaPaso2 = 'ESTRATEGIA'">4. Configurar indicador/proxy y estrategia de búsqueda</button>
+          <button type="button" [class.actual]="pasoCaptacion === 5" [disabled]="totalConfigurados !== hechosVigilados.length || !hechosVigilados.length" (click)="pasoCaptacion = 5; pestanaPaso2 = 'ESTRATEGIA'">5. Captar, registrar y valorar evidencia</button>
+        </nav>
         <div class="row g-3 mt-1">
           <!-- Hechos precursores -->
           <div class="col-12 col-md-4">
             <h6 class="vig-subtitulo">Hechos precursores</h6>
-            <button type="button" class="vig-nodo w-100 text-start" *ngFor="let h of hechosVigilados"
+            <button type="button" class="vig-nodo w-100 text-start" *ngFor="let h of hechosVigilados; trackBy: trackByHecho"
               [class.active]="h.id === hechoActivoId" (click)="seleccionarHecho(h.id)">
               <strong>{{ h.id }}</strong>
               <span class="vig-tag" [ngClass]="getClaseTipoHecho(h.tipo)">{{ h.tipo | titlecase }}</span>
@@ -381,7 +184,7 @@
                 <strong>Indicador:</strong> {{ ha.indicador }} · <strong>Umbral:</strong> {{ ha.umbral }}
               </p>
 
-              <div class="vig-tabs mb-3">
+              <div class="vig-tabs mb-3" *ngIf="pasoCaptacion === 5">
                 <button type="button" class="vig-tab" [class.active]="pestanaPaso2 === 'ESTRATEGIA'"
                   (click)="pestanaPaso2 = 'ESTRATEGIA'">Estrategia de búsqueda</button>
                 <button type="button" class="vig-tab" [class.active]="pestanaPaso2 === 'EVIDENCIA'"
@@ -390,63 +193,29 @@
                 </button>
               </div>
 
+              <section *ngIf="(pasoCaptacion === 4 ? asistente : null) as a">
+                <h6>Configuración del indicador y estrategia de búsqueda</h6>
+                <div class="row g-2">
+<div class="col-md-6"><label class="form-label small">Indicador / proxy</label><input class="form-control" [(ngModel)]="a.indicador"></div>
+<div class="col-md-6"><label class="form-label small">Fuente</label><input class="form-control" [(ngModel)]="a.fuente"></div>
+<div class="col-md-6"><label class="form-label small">Periodicidad</label><input class="form-control" [(ngModel)]="a.frecuencia"></div>
+<div class="col-md-6"><label class="form-label small">Línea base</label><input class="form-control" [(ngModel)]="a.lineaBase"></div>
+<div class="col-md-6"><label class="form-label small">Umbral / criterio</label><input class="form-control" [(ngModel)]="a.umbral"></div>
+<div class="col-md-6"><label class="form-label small">Palabras clave</label><input class="form-control" [(ngModel)]="a.terminos"></div>
+<div class="col-md-6"><label class="form-label small">Ecuación de búsqueda</label><input class="form-control" [(ngModel)]="a.ecuacion"></div>
+<div class="col-md-6"><label class="form-label small">Filtros territoriales y temporales</label><input class="form-control" [(ngModel)]="a.filtros"></div>
+<div class="col-md-6"><label class="form-label small">Modalidad</label><select class="form-control" [(ngModel)]="a.modalidad"><option value="DIRIGIDA">Dirigida</option><option value="EXPLORATORIA">Exploratoria</option></select></div>
+<div class="col-md-6"><label class="form-label small">Mecanismo de búsqueda</label><select class="form-control" [(ngModel)]="a.mecanismo"><option value="MANUAL">Manual</option><option value="SEMIAUTOMATIZADA">Semiautomatizada</option><option value="AUTOMATIZADA">Automatizada</option></select></div>
+</div><div class="mt-2"><label class="p2-nivel" *ngFor="let n of nivelesFuente"><input type="checkbox" [checked]="a.niveles.includes(n)" (change)="alternarNivel(n)"> {{ getEtiquetaNivel(n) }}</label></div>
+<button class="btn btn-primary mt-2" [disabled]="guardandoPerfilSimple" (click)="captarSeleccion()">Guardar configuración</button>
+<small class="d-block text-muted" *ngIf="getPerfil(ha.id)">Perfil registrado. Revise y guarde cualquier cambio antes de continuar.</small><p class="text-danger" *ngIf="a.errorGuardado">{{ a.errorGuardado }}</p>
+</section>
               <!-- ===== ETAPA 1: ESTRATEGIA DE BÚSQUEDA ===== -->
-              <ng-container *ngIf="pestanaPaso2 === 'ESTRATEGIA'">
+              <ng-container *ngIf="pasoCaptacion === 5 && pestanaPaso2 === 'ESTRATEGIA'">
 
-                <!-- Asistente de 4 pasos -->
-                <ng-container *ngIf="asistente as a; else perfilVista">
-                  <div class="vig-etapas">
-                    <button type="button" class="vig-etapa" *ngFor="let n of pasosBusqueda; let i = index"
-                      [class.activa]="a.paso === i + 1" [class.completa]="a.paso > i + 1"
-                      (click)="irAPasoBusqueda(i + 1)">
-                      <span class="vig-etapa-num">{{ a.paso > i + 1 ? '✓' : i + 1 }}</span>
-                      <span>{{ n }}</span>
-                    </button>
-                  </div>
-
-                  <ng-container *ngIf="getMaterial(ha.id) as m">
-
-                    <!-- Paso 1: insumos del plan -->
-                    <div *ngIf="a.paso === 1">
-                      <h6 class="fw-bold">Paso 1 · Revisión de insumos del instrumento (búsqueda interna)</h6>
-                      <p class="small text-muted">
-                        El elemento de futuro y el escenario ya se analizaron al formular el plan. Se rescatan las
-                        fuentes, bases de datos
-                        y referencias documentadas en <strong>{{ fv.titulo }}</strong> y su instrumento aprobado.
-                      </p>
-                      <label class="p2-item" *ngFor="let r of m.referenciasPlan">
-                        <input type="checkbox" [checked]="estaSeleccionado('planIds', r.id)"
-                          (change)="alternarSeleccion('planIds', r.id)">
-                        <span>
-                          <span class="vig-tag">{{ r.tipo }}</span>
-                          <span class="vig-tag" [ngClass]="getClaseNivel(r.nivel)">{{ getEtiquetaNivel(r.nivel)
-                            }}</span>
-                          {{ r.descripcion }}
-                        </span>
-                      </label>
-                    </div>
-
-                    <!-- Paso 2: búsqueda interna en el ONP -->
-                    <div *ngIf="a.paso === 2">
-                      <h6 class="fw-bold">Paso 2 · Búsqueda interna en el Observatorio Nacional de Prospectiva</h6>
-                      <p class="small text-muted">
-                        Antecedentes que el ONP ya tiene sobre el hecho precursor y sus elementos prospectivos,
-                        analizados por los especialistas.
-                        Se reutilizan los que sirvan.
-                      </p>
-                      <label class="p2-item" *ngFor="let o of m.antecedentesOnp">
-                        <input type="checkbox" [checked]="estaSeleccionado('onpIds', o.id)"
-                          (change)="alternarSeleccion('onpIds', o.id)">
-                        <span>
-                          <span class="vig-tag">{{ o.tipo }}</span> <strong>{{ o.titulo }}</strong>
-                          <small class="d-block text-muted">{{ o.detalle }}</small>
-                        </span>
-                      </label>
-                    </div>
-
-                    <!-- Paso 3: búsqueda abierta -->
-                    <div *ngIf="a.paso === 3">
-                      <h6 class="fw-bold">Paso 3 · Búsqueda abierta y complementaria</h6>
+                <ng-container *ngIf="asistente as a; else iniciarBusqueda">
+                    <div>
+                      <h6 class="fw-bold">1. Buscar información externa</h6>
                       <p class="small text-muted">
                         Búsqueda en entornos externos (bases académicas, repositorios oficiales, portales de noticias,
                         publicaciones
@@ -478,10 +247,9 @@
 
                       <div class="mt-3" *ngIf="a.buscado">
                         <p class="small text-muted">
-                          Resultados de las fuentes externas. Son candidatos, no evidencia validada. Marca los que se
-                          incorporan como fuente.
+                          Resultados de las fuentes externas. Son candidatos, no evidencia validada. Marca los resultados pertinentes.
                         </p>
-                        <p class="small text-warning-emphasis mb-1" *ngFor="let av of a.avisosBusqueda">{{ av }}</p>
+                        <details *ngIf="a.avisosBusqueda.length" class="mb-2"><summary>Diagnóstico de búsqueda ({{ a.avisosBusqueda.length }})</summary><p class="small text-warning-emphasis mb-1" *ngFor="let av of a.avisosBusqueda">{{ av }}</p></details>
                         <label class="p2-item" *ngFor="let r of getResultadosFiltrados(ha.id)">
                           <input type="checkbox" [checked]="estaSeleccionado('externosIds', r.id)"
                             (change)="alternarSeleccion('externosIds', r.id)">
@@ -492,6 +260,7 @@
                             <strong class="d-block">{{ r.titulo }}</strong>
                             <small class="text-muted">{{ r.fragmento | slice:0:300 }}{{ r.fragmento.length > 300 ? '…' :
                               '' }}</small>
+                            <small class="d-block" *ngIf="r.trazabilidad">Relevancia: {{ r.trazabilidad['puntaje'] }} · {{ r.trazabilidad['conector'] }}</small>
                             <a *ngIf="r.url" class="small d-block" [href]="r.url" target="_blank"
                               rel="noopener noreferrer">Abrir fuente</a>
                             <small class="d-block text-warning-emphasis" *ngIf="r.nivel === 'ABIERTA'">
@@ -500,166 +269,28 @@
                           </span>
                         </label>
                         <p *ngIf="!a.buscando && getResultadosFiltrados(ha.id).length === 0" class="small text-muted">
-                          No hay resultados para los tipos de fuente seleccionados.
+                          No se recuperaron candidatos. Revisa el diagnóstico para distinguir fallos de conexión de ausencia de coincidencias.
                         </p>
                       </div>
                     </div>
 
-                    <!-- Paso 4: traducción y configuración en el ONP -->
-                    <div *ngIf="a.paso === 4">
-                      <h6 class="fw-bold">Paso 4 · Traducción y configuración en el ONP</h6>
-                      <p class="small text-muted">
-                        La estrategia final se convierte en parámetros de consulta y seguimiento para automatizar y
-                        estandarizar la captación.
-                        Insumos usados: {{ a.planIds.length }} del plan · {{ a.onpIds.length }} del ONP · {{
-                        a.externosIds.length }} externos.
-                      </p>
-
-                      <div class="p2-form">
-                        <label>Modalidad</label>
-                        <select class="form-control" [(ngModel)]="a.modalidad">
-                          <option value="DIRIGIDA">Búsqueda dirigida (indicadores y fuentes definidos)</option>
-                          <option value="EXPLORATORIA">Búsqueda exploratoria (señales no previstas)</option>
-                        </select>
-
-                        <label>Qué información se requiere</label>
-                        <textarea rows="2" class="form-control" [(ngModel)]="a.informacionRequerida"></textarea>
-
-                        <label>Dónde se buscará (marca la fuente principal)</label>
-                        <div>
-                          <label class="p2-item" *ngFor="let f of a.fuentes">
-                            <input type="radio" name="fuentePrincipal" [checked]="f.principal"
-                              (change)="marcarPrincipal(f)">
-                            <span>
-                              <span class="vig-tag" [ngClass]="getClaseNivel(f.nivel)">{{ getEtiquetaNivel(f.nivel)
-                                }}</span>
-                              {{ f.nombre }} <small class="text-muted">({{ f.principal ? 'principal' : 'complementaria'
-                                }})</small>
-                            </span>
-                          </label>
-                          <p *ngIf="a.fuentes.length === 0" class="small text-muted">
-                            Selecciona al menos una fuente en los pasos 1 o 3.
-                          </p>
-                        </div>
-
-                        <label>Cómo se accederá a la información</label>
-                        <textarea rows="2" class="form-control"
-                          placeholder="Base de datos, registro administrativo, publicación, alerta, consulta web..."
-                          [(ngModel)]="a.acceso"></textarea>
-
-                        <label>Criterios de búsqueda: palabras clave y ecuación</label>
-                        <input type="text" class="form-control mb-1" placeholder="Palabras clave, separadas por coma"
-                          [(ngModel)]="a.terminos">
-                        <input type="text" class="form-control" placeholder='Ecuación: "IRAG inusitada" Y Callao'
-                          [(ngModel)]="a.ecuacion">
-
-                        <label>Filtros temáticos, territoriales y temporales</label>
-                        <input type="text" class="form-control" [(ngModel)]="a.filtros">
-
-                        <label>Mecanismo de captación</label>
-                        <select class="form-control" [(ngModel)]="a.mecanismo">
-                          <option value="AUTOMATIZADA">Automatizada (API, bases estructuradas, feeds)</option>
-                          <option value="SEMIAUTOMATIZADA">Semiautomatizada (requiere revisión humana)</option>
-                          <option value="MANUAL">Manual (lectura y registro por el equipo técnico)</option>
-                        </select>
-
-                        <label>Frecuencia de actualización</label>
-                        <input type="text" class="form-control" [(ngModel)]="a.frecuencia">
-
-                        <label>Criterio de pertinencia (correspondencia con el hecho, el territorio, el periodo y el
-                          escenario)</label>
-                        <textarea rows="2" class="form-control" [(ngModel)]="a.pertinencia"></textarea>
-                      </div>
-                    </div>
-                  </ng-container>
-
-                  <div class="vig-acciones">
-                    <button type="button" class="btn btn-outline-primary" (click)="cerrarAsistente()">Cancelar</button>
-                    <div class="d-flex gap-2">
-                      <button type="button" class="btn btn-outline-primary" *ngIf="a.paso > 1"
-                        (click)="anteriorPaso()">Anterior</button>
-                      <button type="button" class="btn btn-primary" *ngIf="a.paso < 4"
-                        (click)="siguientePaso()">Siguiente</button>
-                      <button type="button" class="btn btn-primary" *ngIf="a.paso === 4" [disabled]="!puedeConfigurar"
-                        (click)="configurarEnOnp()">Configurar en el ONP</button>
-                      <p class="small text-danger mt-2 mb-0" *ngIf="a.errorGuardado">{{ a.errorGuardado }}</p>
-                    </div>
-                  </div>
+                  <details class="mt-3"><summary>Antecedentes internos del ONP</summary>
+                    <button type="button" class="btn btn-outline-primary btn-sm my-2" [disabled]="buscandoOnp" (click)="buscarOnp(ha.id)">{{ buscandoOnp ? 'Buscando...' : 'Buscar fichas del ONP' }}</button>
+                    <p class="small">{{ avisoOnp }}</p>
+                    <label class="p2-item" *ngFor="let o of getMaterial(ha.id)?.antecedentesOnp">
+                      <input type="checkbox" [checked]="estaSeleccionado('onpIds', o.id)" (change)="alternarSeleccion('onpIds', o.id)">
+                      <span><strong>{{ o.titulo }}</strong><small class="d-block">{{ o.detalle }}</small><small *ngIf="o.archivo" class="d-block">{{ o.archivo }} · página {{ o.pagina }}</small><small *ngIf="!o.archivo">Antecedente de demostración</small></span>
+                    </label>
+                  </details>
+                  <button class="btn btn-primary mt-3" type="button" [disabled]="a.buscando || guardandoPerfilSimple || false" (click)="captarSeleccion()">2. Guardar selección y registrar evidencia</button>
+                  <p class="text-danger" *ngIf="a.errorGuardado">{{ a.errorGuardado }}</p>
                 </ng-container>
-
-                <!-- Perfil ya configurado -->
-                <ng-template #perfilVista>
-                  <dl class="p2-dl" *ngIf="getPerfil(ha.id) as p; else sinPerfil">
-                    <div class="p2-row">
-                      <dt>Modalidad</dt>
-                      <dd><span class="vig-tag">{{ p.modalidad === 'DIRIGIDA' ? 'Búsqueda dirigida' : 'Búsqueda
-                          exploratoria' }}</span></dd>
-                    </div>
-                    <div class="p2-row">
-                      <dt>Qué información se requiere</dt>
-                      <dd>{{ p.informacionRequerida }}</dd>
-                    </div>
-                    <div class="p2-row">
-                      <dt>Dónde se buscará</dt>
-                      <dd>
-                        <div *ngFor="let f of p.fuentes" class="mb-1">
-                          <span class="vig-tag" [ngClass]="getClaseNivel(f.nivel)">{{ getEtiquetaNivel(f.nivel)
-                            }}</span>
-                          {{ f.nombre }} <small class="text-muted">({{ f.principal ? 'principal' : 'complementaria'
-                            }})</small>
-                        </div>
-                      </dd>
-                    </div>
-                    <div class="p2-row">
-                      <dt>Cómo se accederá</dt>
-                      <dd>{{ p.acceso }}</dd>
-                    </div>
-                    <div class="p2-row">
-                      <dt>Criterios de búsqueda</dt>
-                      <dd>
-                        <div><span class="p2-chip" *ngFor="let t of p.terminos">{{ t }}</span></div>
-                        <div class="small"><strong>Ecuación:</strong> {{ p.ecuacion }}</div>
-                        <div class="small" *ngIf="p.filtros"><strong>Filtros:</strong> {{ p.filtros }}</div>
-                      </dd>
-                    </div>
-                    <div class="p2-row">
-                      <dt>Mecanismo de captación</dt>
-                      <dd>{{ getEtiquetaMecanismo(p.mecanismo) }}</dd>
-                    </div>
-                    <div class="p2-row">
-                      <dt>Frecuencia</dt>
-                      <dd>{{ p.frecuencia }}</dd>
-                    </div>
-                    <div class="p2-row">
-                      <dt>Criterio de pertinencia</dt>
-                      <dd>{{ p.pertinencia }}</dd>
-                    </div>
-                    <div class="p2-row">
-                      <dt>Insumos usados</dt>
-                      <dd>{{ p.planIds.length }} del plan · {{ p.onpIds.length }} del ONP · {{ p.externosIds.length }}
-                        externos</dd>
-                    </div>
-                    <div class="p2-row">
-                      <dt></dt>
-                      <dd><button type="button" class="btn btn-outline-primary" (click)="abrirAsistente(ha.id)">Editar
-                          estrategia</button></dd>
-                    </div>
-                  </dl>
-                  <ng-template #sinPerfil>
-                    <div class="vig-aviso">
-                      El perfil de búsqueda de este hecho aún no está configurado en el ONP. Define las fuentes, el
-                      acceso y los criterios
-                      antes de captar evidencia.
-                    </div>
-                    <button type="button" class="btn btn-primary mt-3" (click)="abrirAsistente(ha.id)">Diseñar
-                      estrategia de búsqueda</button>
-                  </ng-template>
-                </ng-template>
+                <ng-template #iniciarBusqueda><button class="btn btn-primary" (click)="abrirAsistente(ha.id)">Buscar información</button></ng-template>
               </ng-container>
 
-              <!-- ===== ETAPA 2: EVIDENCIA CAPTADA ===== -->
-              <ng-container *ngIf="pestanaPaso2 === 'EVIDENCIA'">
-                <div class="p2-traza">
+              <!-- Paso 5: matriz de búsqueda y captación -->
+              <ng-container *ngIf="pasoCaptacion === 5 && pestanaPaso2 === 'EVIDENCIA'">
+                <h6>Matriz de búsqueda y captación de evidencia</h6><div class="p2-traza">
                   <span><strong>Escenario:</strong> {{ fv.titulo }}</span>
                   <span><strong>Elemento de futuro:</strong> {{ getTituloElemento(ha.elementoId) }}</span>
                   <span><strong>Hecho:</strong> {{ ha.id }} ({{ ha.tipo | titlecase }})</span>
@@ -679,12 +310,21 @@
                   Configura primero la estrategia de búsqueda de este hecho.
                 </div>
 
+                <div *ngIf="getPerfil(ha.id) as perfil" class="mb-3">
+                  <h6>Resultados seleccionados: registrar hallazgo y valor observado</h6>
+                  <div *ngFor="let r of getMaterial(ha.id)?.resultadosExternos">
+                    <div *ngIf="perfil.externosIds.includes(r.id)" class="p2-item"><span>{{ r.titulo }} · {{ r.fuente }}</span><button class="btn btn-outline-primary btn-sm" (click)="registrarResultado(r)">Registrar evidencia</button></div>
+                  </div>
+                  <div *ngFor="let o of getMaterial(ha.id)?.antecedentesOnp">
+                    <div *ngIf="perfil.onpIds.includes(o.id)" class="p2-item"><span>{{ o.titulo }}</span><small>Antecedente; no constituye evidencia nueva.</small></div>
+                  </div>
+                </div>
                 <div class="p2-balance" *ngIf="getEvidencias(ha.id).length > 0">
                   <span class="vig-tag" *ngFor="let d of direcciones" [ngClass]="getClaseDireccion(d)">
                     {{ getEtiquetaDireccion(d) }}: {{ contarDireccion(ha.id, d) }}
                   </span>
                   <small class="text-muted">
-                    · Fuentes independientes: {{ contarIndependientes(ha.id) }} de {{ getEvidencias(ha.id).length }}
+                    · Fuentes oficiales: {{ contarIndependientes(ha.id) }} de {{ getEvidencias(ha.id).length }}
                   </small>
                 </div>
 
@@ -692,7 +332,7 @@
                   <table class="table table-sm align-top vig-tabla">
                     <thead>
                       <tr>
-                        <th>Captada</th>
+                        <th>Captada</th><th>Escenario / HP</th>
                         <th>Periodo</th>
                         <th>Hallazgo</th>
                         <th>Valor</th>
@@ -700,12 +340,12 @@
                         <th>Origen</th>
                         <th>Mecanismo</th>
                         <th>Señal</th>
-                        <th>Estado</th>
+                        <th>Estado</th><th>Acciones</th>
                       </tr>
                     </thead>
                     <tbody>
                       <tr *ngFor="let e of getEvidencias(ha.id)">
-                        <td>{{ e.fechaCaptacion | date:'dd/MM/yyyy' }}</td>
+                        <td>{{ e.fechaCaptacion | date:'dd/MM/yyyy' }}</td><td>{{ fv.titulo }} · {{ ha.id }}</td>
                         <td>{{ e.periodoReferencia }}</td>
                         <td>{{ e.hallazgo }}</td>
                         <td>{{ e.valorIndicador || '—' }}</td>
@@ -720,15 +360,16 @@
                         </td>
                         <td>
                           <span class="vig-tag"
-                            [ngClass]="e.origen === 'PRIMARIA' ? 'hecho-observable' : 'hecho-potencial'">
-                            {{ e.origen === 'PRIMARIA' ? 'Fuente primaria' : 'Reproduce otra fuente' }}
+                            [ngClass]="e.origen === 'OFICIAL' ? 'hecho-observable' : 'hecho-potencial'">
+                            {{ e.origen }}
                           </span>
                         </td>
                         <td>{{ getEtiquetaMecanismo(e.mecanismo) }}</td>
                         <td><span class="vig-tag" [ngClass]="getClaseDireccion(e.direccion)">{{
                             getEtiquetaDireccion(e.direccion) }}</span></td>
                         <td><span class="vig-tag sin-diseno">{{ valoracionCompleta(ha.id) &&
-                            evidenciaValorada(ha.id,e.id) ? 'Seleccionada como sustento' : 'Sin validar' }}</span></td>
+                            evidenciaValorada(ha.id,e.id) ? 'Seleccionada como sustento' : 'Sin validar' }}</span><small class="d-block">Confianza: {{ e.confianza || 'POR_DEFINIR' }}</small></td>
+                        <td><button class="btn btn-outline-primary btn-sm" [disabled]="operandoEvidencia" (click)="editarEvidencia(e)">Editar</button> <button class="btn btn-outline-danger btn-sm" [disabled]="operandoEvidencia" (click)="eliminarEvidencia(e)">Eliminar</button></td>
                       </tr>
                     </tbody>
                   </table>
@@ -742,12 +383,12 @@
         </div>
 
         <!-- Escaneo del horizonte -->
-        <div class="vig-detalle p2-tabs mt-4">
-          <h5 class="fw-bold mb-1">Escaneo del horizonte</h5>
+        <details class="vig-detalle p2-tabs mt-4" *ngIf="pasoCaptacion === 5">
+          <summary class="fw-bold mb-1">Escaneo del horizonte (complementario)</summary>
           <p class="small text-muted">
             Señales nuevas que no estaban en el diseño. Primero se evalúan (relevancia, persistencia y potencial de
             impacto);
-            solo si requieren seguimiento sistemático se proponen al Paso 1.
+            solo si requieren seguimiento sistemático se proponen al Fase 1.
           </p>
           <div class="vig-nodo" *ngFor="let s of getSenales()">
             <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
@@ -817,19 +458,19 @@
               <button type="button" class="btn btn-outline-primary w-100" (click)="agregarSenal()">Registrar</button>
             </div>
           </div>
-        </div>
+        </details>
 
-        <div class="vig-acciones mt-3">
+        <div class="vig-acciones mt-3" *ngIf="pasoCaptacion === 5">
           <button type="button" class="btn btn-outline-primary" (click)="descargarCaptacion()">Descargar búsqueda y
             captación (.xlsx)</button>
           <button type="button" class="btn btn-primary" (click)="pasoActivo = 2">Continuar a inteligencia y alertas
-            (Paso 3)</button>
+            (Fase 3)</button>
         </div>
         <!-- Modal: registrar evidencia -->
-        <div class="modal-overlay" *ngIf="mostrarModalEvidencia">
-          <div class="modal-card">
+        <div class="modal-overlay evidencia-overlay" *ngIf="mostrarModalEvidencia">
+          <div class="modal-card evidencia-modal">
             <div class="modal-header">
-              <h3>Registrar evidencia · {{ hechoActivoId }}</h3>
+              <h3>{{ evidenciaEnEdicion ? 'Editar evidencia' : 'Registrar evidencia' }} · {{ evidenciaEnEdicion?.hechoId || hechoActivoId }}</h3>
               <button type="button" class="close-btn" (click)="cerrarModalEvidencia()">×</button>
             </div>
             <div class="modal-body">
@@ -838,7 +479,7 @@
                 <input type="text" class="form-control" placeholder="Ej.: SE 14-2025"
                   [(ngModel)]="nuevaEvidencia.periodoReferencia">
               </div>
-              <div class="form-group">
+              <div class="form-group campo-completo">
                 <label>Hallazgo</label>
                 <textarea rows="3" class="form-control" placeholder="Qué dice la evidencia"
                   [(ngModel)]="nuevaEvidencia.hallazgo"></textarea>
@@ -861,14 +502,13 @@
                 </select>
               </div>
               <div class="form-group">
-                <label>¿Es una fuente primaria o reproduce otra?</label>
+                <label>Origen de la evidencia</label>
                 <select class="form-control" [(ngModel)]="nuevaEvidencia.origen">
-                  <option value="PRIMARIA">Fuente primaria independiente</option>
-                  <option value="REPRODUCCION">Reproduce otra fuente ya captada</option>
+                  <option value="OFICIAL">Oficial</option><option value="CIENTIFICA">Científica</option><option value="ABIERTA">Abierta</option><option value="MANUAL">Manual</option>
                 </select>
               </div>
               <div class="form-group">
-                <label>Enlace a la evidencia original</label>
+                <label>Confianza</label><select class="form-control" [(ngModel)]="nuevaEvidencia.confianza"><option *ngFor="let c of ['POR_DEFINIR','ALTA','MEDIA','BAJA']" [value]="c">{{c}}</option></select></div><div class="form-group campo-completo"><label>Enlace a la evidencia original</label>
                 <input type="text" class="form-control" placeholder="https://" [(ngModel)]="nuevaEvidencia.enlace">
               </div>
               <div class="form-group">
@@ -879,7 +519,7 @@
                   <option value="AUTOMATIZADA">Automatizada</option>
                 </select>
               </div>
-              <div class="form-group">
+              <div class="form-group campo-completo">
                 <label>Dirección de la señal respecto de la trayectoria del escenario</label>
                 <select class="form-control" [(ngModel)]="nuevaEvidencia.direccion">
                   <option value="CONSISTENTE">Consistente</option>
@@ -892,14 +532,14 @@
             </div>
             <div class="modal-footer">
               <button type="button" class="btn btn-outline-primary" (click)="cerrarModalEvidencia()">Cancelar</button>
-              <button type="button" class="btn btn-primary" (click)="guardarEvidencia()">Guardar evidencia</button>
+              <button type="button" class="btn btn-primary" [disabled]="operandoEvidencia" (click)="guardarEvidencia()">Guardar evidencia</button>
             </div>
           </div>
         </div>
 
       </ng-container>
     </p-tabPanel>
-    <p-tabPanel header="PASO 3 · Inteligencia y alertas" [disabled]="!puedeIrAPaso3">
+    <p-tabPanel [header]="tituloFase(3)" [disabled]="!puedeIrAPaso3">
       <ng-container *ngIf="fichaVigilada as fv">
         <div class="vig-contexto cat-escenarios">
           <div><span class="vig-tag">Fase 3 · Ceplan / ONP</span>
@@ -924,7 +564,7 @@
             <div class="sem-item alerta-pendiente"><strong>Pendiente</strong><small>Sin valoración suficiente</small>
             </div>
           </div>
-          <div class="hp-analisis mt-3" *ngFor="let h of hechosVigilados">
+          <div class="hp-analisis mt-3" *ngFor="let h of hechosVigilados; trackBy: trackByHecho">
             <ng-container *ngIf="getValoracion(h.id) as v">
               <div class="d-flex align-items-start justify-content-between flex-wrap gap-2"><strong>{{ h.id }} · {{
                   h.descripcion }}</strong><span class="sem-etiqueta" [ngClass]="getClaseAlerta(estadoHecho(h.id))">{{
@@ -953,7 +593,7 @@
                           rel="noopener noreferrer">{{ e.fuente }}</a><ng-template #sinLinkF3>{{ e.fuente
                           }}</ng-template><small class="d-block">{{ getEtiquetaNivel(e.nivelFuente) }} · {{ e.origen
                           }}</small></td>
-                      <td>{{ getEtiquetaDireccion(e.direccion) }}</td>
+                      <td>{{ getEtiquetaDireccion(e.direccion) }}<small class="d-block">Confianza: {{ e.confianza || 'POR_DEFINIR' }}</small></td>
                     </tr>
                   </tbody>
                 </table>
@@ -1003,7 +643,7 @@
           </div>
         </section>
         <section class="vig-detalle mt-3">
-          <h5 class="fw-bold">Etapa 2 · Integrar las señales y estimar la situación del escenario</h5>
+          <h5 class="fw-bold">Etapa 2 · Integrar señales y estimar la situación del escenario</h5>
           <div class="sem-grid mt-3">
             <div class="vig-kpi"><small>Hechos vigilados</small><strong>{{ hechosVigilados.length }}</strong></div>
             <div class="vig-kpi"><small>Hechos valorados</small><strong>{{ totalValorados }}</strong></div>
@@ -1011,9 +651,7 @@
             <div class="vig-kpi"><small>Tasa de activación</small><strong>{{ tasaActivacion === null ? 'No calculable' :
                 (tasaActivacion | percent:'1.0-1') }}</strong></div>
           </div>
-          <p class="vig-aviso mt-3">{{ etiquetaRevision }}. La tasa es descriptiva y no representa una probabilidad. Más
-            del 50 % requiere revisión detallada; la criticidad o ruptura puede justificar atención antes de alcanzar
-            ese porcentaje.</p>
+          <p class="vig-aviso mt-3">{{ etiquetaRevision }}. La tasa es descriptiva y no representa una probabilidad. La cobertura de valoración se muestra por separado. Umbral de revisión: POR_DEFINIR.</p>
         </section>
         <section class="vig-detalle mt-3">
           <h5 class="fw-bold">Etapa 3 · Integrar y comunicar la alerta</h5>
@@ -1042,16 +680,15 @@
           <div class="vig-acciones mt-3"><button type="button" class="btn btn-primary" (click)="comunicarAlerta()"
               [disabled]="guardandoAlerta">Generar alerta de vigilancia estratégica</button>
             <button type="button" class="btn btn-outline-primary" [disabled]="guardandoAlerta" (click)="comunicarAlerta(false)">Guardar resultados sin emitir alerta</button>
-            <button type="button" class="btn btn-outline-primary" (click)="pasoActivo = 3">Consultar radar (Paso 4)</button></div>
+            <button type="button" class="btn btn-outline-primary" (click)="pasoActivo = 3">Consultar radar (Fase 4)</button></div>
           <div *ngIf="(alerta || resultado) as al" class="vig-aviso mt-3">
             <strong>{{ alerta ? 'Alerta registrada' : 'Resultados sin alerta' }} · {{ etiquetaEstado(al.nivel) }} · {{ al.situacion }}</strong>
             <p class="small mb-1">{{ al.id }} · Corte {{ al.corte }}</p>
             <p>{{ al.interpretacion }}</p>
             <p><strong>Acción:</strong> {{ al.accion }}</p>
             <div class="d-flex gap-2 flex-wrap"><button type="button" class="btn btn-primary" [disabled]="exportando"
-                (click)="descargarRetroalimentacion()">{{ exportando ? 'Preparando Excel…' : 'Descargar Excel de
-                retroalimentación' }}</button><button type="button" class="btn btn-outline-primary"
-                (click)="pasoActivo = 3">Ir al radar (Paso 4)</button></div>
+                (click)="descargarRetroalimentacion()">{{ exportando ? 'Preparando Excel…' : 'Descargar resultados Fases 1, 2 y 3' }}</button><button type="button" class="btn btn-outline-primary"
+                (click)="pasoActivo = 3">Cargar retroalimentación (Fase 4)</button></div>
           </div>
           <p class="small mt-3 mb-0"><a [href]="formatoUrl"
               download="Formato_retroalimentacion_vigilancia_estrategica_ONP.xlsx">Descargar formato original adjunto
@@ -1059,7 +696,7 @@
         </section>
       </ng-container>
     </p-tabPanel>
-    <p-tabPanel header="PASO 4 · Radar y respuesta" [disabled]="!puedeIrAPaso4">
+    <p-tabPanel [header]="tituloFase(4)" [disabled]="!puedeIrAPaso4">
       <div>
         <!-- CABECERA Y FILTROS -->
         <div class="module-header">
@@ -1079,8 +716,7 @@
         <div class="vig-aviso mb-3" *ngIf="alerta as al"><strong>{{ fichaVigilada?.titulo }} · {{
             etiquetaEstado(al.nivel) }} · {{ al.situacion }}</strong>
           <p class="mb-1 mt-1">{{ al.interpretacion }}</p><small>Fase 4: analice la alerta, defina la respuesta y
-            retroalimente el sistema en la hoja Fase4_Entidad del Excel. La carga institucional requiere integración y
-            credenciales del ONP.</small>
+            retroalimente el sistema en la hoja Fase4_Entidad del Excel y cargue el archivo completado.</small>
         </div>
         <p *ngIf="!alerta" class="vig-aviso">Radar de consulta: {{ resultado ? 'resultados guardados sin alerta' : 'evaluación preliminar' }}. La respuesta institucional requiere una alerta sustentada.</p>
         <!-- CONTENIDO PRINCIPAL -->
@@ -1176,6 +812,15 @@
 
         <div class="vig-detalle mt-3">
           <h5 class="fw-bold">Respuesta institucional y retroalimentación</h5>
+          <div class="mb-3">
+            <label class="form-label">Cargar formato Excel completado por la entidad</label>
+            <input type="file" class="form-control" accept=".xlsx" [disabled]="importandoRetro || (!alerta && !resultado)" (change)="cargarRetroExcel($event)">
+            <small *ngIf="importandoRetro">Leyendo formato…</small>
+            <div *ngIf="retroExcel as x" class="vig-aviso mt-2"><strong>{{x.nombre}}</strong><p>Diagnóstico: {{x.campos['B14']}}</p><p>Fundamento: {{x.campos['B15']}}</p><p>Propuesta: {{x.campos['B47']}}</p><button type="button" class="btn btn-outline-secondary btn-sm" (click)="retroExcel = null; retro = {decision: '', ajuste: 'SIN_AJUSTE', detalle: ''}">Descartar carga</button></div>
+          </div>
+          <label>Decisión institucional</label><textarea class="form-control" [(ngModel)]="retro.decision"></textarea>
+          <label>Ajuste</label><select class="form-control" [(ngModel)]="retro.ajuste"><option value="SIN_AJUSTE">Sin ajuste</option><option value="FUENTE">Fuente</option><option value="INDICADOR">Indicador</option><option value="RETORNO_FASE_1">Retorno a Fase 1</option></select>
+          <label>Detalle</label><textarea class="form-control" [(ngModel)]="retro.detalle"></textarea><button class="btn btn-primary my-2" (click)="guardarRetro()" [disabled]="!retro.decision.trim() || !retro.detalle.trim()">Guardar retroalimentación</button><p>{{mensajeRetro}}</p>
           <p class="small mb-2">Complete las tres etapas del formato: 1) analizar la alerta y revisar el escenario; 2)
             definir la respuesta institucional; 3) retroalimentar y actualizar el sistema de vigilancia. El radar es una
             visualización de apoyo, no sustituye la decisión de la entidad.</p><button class="btn btn-outline-primary"

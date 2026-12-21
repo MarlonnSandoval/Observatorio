@@ -6,7 +6,7 @@ import { ARTICLES_DATABASE } from './articles-database.data';
 import { VIGILANCIA_API_URL, VIGILANCIA_USAR_MOCK } from './vigilancia.config';
 import { VIGILANCIA_CAPTACION, VIGILANCIA_DISENO } from './vigilancia.mock';
 import {
-  CapturaTerritorio, CATEGORIAS_VIG, DisenoTerritorio, EvidenciaCaptada, FichaCatalogo, NivelFuente,
+  AntecedenteOnp, CapturaTerritorio, CATEGORIAS_VIG, DisenoTerritorio, EvidenciaCaptada, FichaCatalogo, NivelFuente,
   PerfilBusqueda, ResultadoBusqueda, ResultadoExterno, SenalHorizonte, AlertaVigilancia, ValoracionHecho
 } from './radar-item.model';
 
@@ -15,6 +15,7 @@ export interface ParametrosBusqueda {
   q: string;
   niveles: NivelFuente[];
   hechoId?: string;
+  territorio?: string;
   desde?: string;            // yyyy-MM-dd
   hasta?: string;            // yyyy-MM-dd
   limitePorFuente?: number;
@@ -22,6 +23,7 @@ export interface ParametrosBusqueda {
 
 // Forma de la respuesta actual de GET /api/vigilancia/buscar (main.py)
 interface ItemBusquedaApi {
+  consulta_utilizada?: string; conector?: string; fecha_recuperacion?: string; puntaje?: number; motivos?: string[];
   id: string;
   titulo: string;
   fuente: string;
@@ -136,6 +138,15 @@ export class VigilanciaService {
     );
   }
 
+  editarEvidencia(territorio: string, evidencia: EvidenciaCaptada): Observable<EvidenciaCaptada> {
+    if (VIGILANCIA_USAR_MOCK) { return of(evidencia); }
+    return this.http.put<EvidenciaCaptada>(this.ruta(territorio, 'evidencias', evidencia.id), evidencia).pipe(catchError((e: HttpErrorResponse) => this.errorLegible(e)));
+  }
+  eliminarEvidencia(territorio: string, id: string): Observable<{id: string}> {
+    if (VIGILANCIA_USAR_MOCK) { return of({id}); }
+    return this.http.delete<{id: string}>(this.ruta(territorio, 'evidencias', id)).pipe(catchError((e: HttpErrorResponse) => this.errorLegible(e)));
+  }
+
   guardarSenal(territorio: string, senal: SenalHorizonte): Observable<SenalHorizonte> {
     if (VIGILANCIA_USAR_MOCK) { return of(senal); }
     return this.http.post<SenalHorizonte>(this.ruta(territorio, 'senales'), senal).pipe(
@@ -154,11 +165,24 @@ export class VigilanciaService {
 
   // ---------------- Fase 2: búsqueda abierta (siempre backend) ----------------
 
+  guardarRetroalimentacion(territorio: string, escenario: string, cuerpo: {decision: string; ajuste: string; detalle: string; referencia?: string; excel?: {referencia: string; campos: Record<string, string>; nombre: string}}) {
+    return this.http.post(this.ruta(territorio, 'escenarios', escenario, 'retroalimentacion'), cuerpo);
+  }
+
+  obtenerProceso(): Observable<{ fases: { numero: number; nombre: string; pasos: { nombre: string }[] }[] }> {
+    return this.http.get<{ fases: { numero: number; nombre: string; pasos: { nombre: string }[] }[] }>(this.ruta('proceso'));
+  }
+
+  buscarOnp(territorio: string, hechoId: string) {
+    return this.http.post<{items: AntecedenteOnp[]; avisos: string[]}>(this.ruta(territorio, 'buscar-onp', hechoId), {}).pipe(catchError((e: HttpErrorResponse) => this.errorLegible(e)));
+  }
+
   buscarExternos(p: ParametrosBusqueda): Observable<ResultadoBusqueda> {
     let params = new HttpParams()
       .set('q', p.q)
       .set('limite_por_fuente', String(p.limitePorFuente ?? 10));
     p.niveles.forEach(n => { params = params.append('niveles', n); });
+    if (p.territorio) { params = params.set('territorio', p.territorio); }
     if (p.hechoId) { params = params.set('hecho_id', p.hechoId); }
     if (p.desde) { params = params.set('desde', p.desde); }
     if (p.hasta) { params = params.set('hasta', p.hasta); }
@@ -174,10 +198,11 @@ export class VigilanciaService {
           tipoFecha: it.tipo_fecha,
           fragmento: it.fragmento,
           url: it.url,
+          trazabilidad: { consulta: it.consulta_utilizada, conector: it.conector, fechaCaptacion: it.fecha_recuperacion, puntaje: it.puntaje, motivos: it.motivos, fechaPublicacion: it.fecha, tipoFecha: it.tipo_fecha, fragmento: it.fragmento, url: it.url },
           doi: it.doi
         })),
         avisos: r.avisos.map(a => a.fuente + ': ' + a.aviso),
-        errores: r.errores_fuentes.map(e => e.fuente + (e.http ? ' (HTTP ' + e.http + ')' : ''))
+        errores: r.errores_fuentes.map(e => e.fuente + (e.http ? ' (HTTP ' + e.http + ')' : ' (' + e.error + ')'))
       })),
       catchError((e: HttpErrorResponse) => this.errorLegible(e))
     );

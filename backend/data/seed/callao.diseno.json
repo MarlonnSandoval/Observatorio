@@ -38,7 +38,10 @@
           "elementoId": "r2_cal",
           "justificacion": "Describe la dinámica central del escenario."
         }
-      ]
+      ],
+      "url": "https://www.gob.pe/institucion/regioncallao/informes-publicaciones/6118781-plan-de-desarrollo-regional-concertado-2025-2034",
+      "origen": "PDF_EXTERNO",
+      "estado": "PROPUESTO"
     },
     "e2_cal": {
       "instrumento": "PDRC Callao 2025–2034",
@@ -57,7 +60,10 @@
           "informacion": "Provincia Constitucional del Callao."
         }
       ],
-      "elementos": []
+      "elementos": [],
+      "url": "https://www.gob.pe/institucion/regioncallao/informes-publicaciones/6118781-plan-de-desarrollo-regional-concertado-2025-2034",
+      "origen": "PDF_EXTERNO",
+      "estado": "PROPUESTO"
     }
   },
   "hechos": [
@@ -72,11 +78,15 @@
         "manifestacion": "Alerta o comunicado oficial sobre una nueva cepa o agente respiratorio"
       },
       "indicador": "Alerta oficial emitida",
-      "lineaBase": "Sin alerta oficial vigente sobre una nueva cepa",
+      "lineaBase": "POR_DEFINIR",
       "fuente": "Autoridades sanitarias nacionales e internacionales",
       "periodicidad": "Ante nuevas alertas",
       "tipoUmbral": "EVENTO",
-      "umbral": "Comunicación oficial de una amenaza transmisible relevante para el país"
+      "umbral": "POR_DEFINIR",
+      "origen": "PDF_EXTERNO",
+      "estado": "PROPUESTO",
+      "prioridad": "POR_DEFINIR",
+      "req_info": "POR_DEFINIR"
     },
     {
       "id": "HP2",
@@ -89,11 +99,15 @@
         "manifestacion": "Aparición o incremento inusual de eventos epidemiológicos, cambios atípicos en su distribución o concentración"
       },
       "indicador": "Casos notificados de IRAG inusitada",
-      "lineaBase": "SE 13-2024: 0 casos notificados de IRAG inusitada",
+      "lineaBase": "POR_DEFINIR",
       "fuente": "DIRESA Callao – Boletín epidemiológico",
       "periodicidad": "Semanal",
       "tipoUmbral": "NORMATIVO",
-      "umbral": "Supera la condición inusual según los criterios técnicos de vigilancia epidemiológica"
+      "umbral": "POR_DEFINIR",
+      "origen": "PDF_EXTERNO",
+      "estado": "PROPUESTO",
+      "prioridad": "POR_DEFINIR",
+      "req_info": "POR_DEFINIR"
     },
     {
       "id": "HP3",
@@ -106,11 +120,15 @@
         "manifestacion": "Más hospitalizaciones y mayor ocupación por cuadros respiratorios graves"
       },
       "indicador": "Hospitalizaciones y ocupación asociadas",
-      "lineaBase": "Ocupación habitual por cuadros respiratorios (por definir con DIRESA)",
+      "lineaBase": "POR_DEFINIR",
       "fuente": "DIRESA Callao / establecimientos de salud",
       "periodicidad": "Semanal",
       "tipoUmbral": "NORMATIVO",
-      "umbral": "Supera la condición de presión sanitaria definida técnicamente para el indicador"
+      "umbral": "POR_DEFINIR",
+      "origen": "PDF_EXTERNO",
+      "estado": "PROPUESTO",
+      "prioridad": "POR_DEFINIR",
+      "req_info": "POR_DEFINIR"
     },
     {
       "id": "HP4",
@@ -123,11 +141,15 @@
         "manifestacion": "Casos confirmados con evidencia de transmisión local"
       },
       "indicador": "Casos confirmados con transmisión local",
-      "lineaBase": "Sin casos confirmados de la nueva cepa",
+      "lineaBase": "POR_DEFINIR",
       "fuente": "DIRESA Callao / CDC-MINSA",
       "periodicidad": "Ante confirmación",
       "tipoUmbral": "EVENTO",
-      "umbral": "Confirmación oficial de casos y evidencia de transmisión local"
+      "umbral": "POR_DEFINIR",
+      "origen": "PDF_EXTERNO",
+      "estado": "PROPUESTO",
+      "prioridad": "POR_DEFINIR",
+      "req_info": "POR_DEFINIR"
     }
   ]
 }

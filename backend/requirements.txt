@@ -5,3 +5,4 @@ feedparser>=6.0
 pydantic>=2.5
 # solo para las pruebas:
 pytest>=8.0
+PyMuPDF>=1.24

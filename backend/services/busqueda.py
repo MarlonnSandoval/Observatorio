@@ -4,6 +4,7 @@ Aquí no hay FastAPI: el router (routers/busqueda.py) convierte ValueError en HT
 """
 import asyncio
 import os
+import time
 import re
 import hashlib
 import logging
@@ -26,7 +27,17 @@ SEARXNG_URL = os.getenv("SEARXNG_URL", "http://localhost:8080/search")
 CONTACT_EMAIL = os.getenv("CONTACT_EMAIL", "")
 OPENALEX_API_KEY = os.getenv("OPENALEX_API_KEY", "")
 HEADERS = {"User-Agent": "VigilanciaONP/1.1" + (f" (mailto:{CONTACT_EMAIL})" if CONTACT_EMAIL else "")}
+HEADERS_NAVEGADOR = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+    "Accept": "application/rss+xml, application/atom+xml, application/xml;q=0.9, */*;q=0.8",
+}
 LOG = logging.getLogger("vigilancia")
+# Algunos sitios (Cloudflare, etc.) rechazan User-Agents de bots al pedir feeds RSS.
+HEADERS_RSS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+    "Accept": "application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.5",
+    "Accept-Language": "es-PE,es;q=0.9,en;q=0.8",
+}
 LIMITADOR = asyncio.Semaphore(8)
 # Contexto independiente por solicitud (incluidas las tareas concurrentes).
 VENTANA = ContextVar("ventana", default=(None, None))
@@ -45,8 +56,8 @@ FEEDS_ABIERTA = {
 FEEDS_SENALES_TEMPRANAS = {
     "IEP": "https://iep.org.pe/feed/",
     "GRADE": "https://www.grade.org.pe/feed/",
-    "CIUP": "https://ciup.up.edu.pe/feed/",
-    "Brookings": "https://www.brookings.edu/feed/",
+    # CIUP y Brookings se quitaron: ciup.up.edu.pe/feed/ ya no responde y
+    # brookings.edu/feed/ redirige a la portada (HTML). Siguen cubiertos por la búsqueda por sitio.
 }
 
 
@@ -230,27 +241,30 @@ async def _get_json(client: httpx.AsyncClient, url: str, params: dict) -> dict:
         raise RuntimeError("Formato JSON inesperado")
     return data
 
-SEARXNG_DISPONIBLE = ContextVar("searxng_disponible", default=None)
+# Estado de SearXNG a nivel de módulo: un ContextVar.set() dentro de una tarea de
+# asyncio.gather NO se propaga a las demás, así que antes se comprobaba 5 veces por búsqueda.
+_SEARXNG_ESTADO = {"ok": None, "ts": 0.0}
+_SEARXNG_TTL = 60.0  # segundos que se recuerda el resultado
+
 
 async def _verificar_searxng(client: httpx.AsyncClient) -> bool:
-    """Comprueba en < 0.8s si SearXNG responde en local."""
-    estado = SEARXNG_DISPONIBLE.get()
-    if estado is not None:
-        return estado
+    """Comprueba en < 0.8s si SearXNG responde en local (resultado cacheado 60 s)."""
     base = urlsplit(SEARXNG_URL)
-    health_url = f"{base.scheme}://{base.netloc}/"
-    try:
-        resp = await client.get(health_url, timeout=0.8)
-        ok = resp.status_code < 500
-    except Exception:
-        ok = False
-    SEARXNG_DISPONIBLE.set(ok)
-    if not ok:
-        _aviso(
-            "SearXNG (local)",
-            f"Servicio no activo en {base.netloc}; usando modo fallback de desarrollo."
-        )
-    return ok
+    ahora = time.monotonic()
+    if _SEARXNG_ESTADO["ok"] is None or ahora - _SEARXNG_ESTADO["ts"] > _SEARXNG_TTL:
+        try:
+            resp = await client.get(f"{base.scheme}://{base.netloc}/", timeout=0.8)
+            ok = resp.status_code < 500
+        except Exception:
+            ok = False
+        _SEARXNG_ESTADO.update(ok=ok, ts=ahora)
+    if not _SEARXNG_ESTADO["ok"]:
+        # Se repite por conector, pero ejecutar_busqueda() deduplica los avisos.
+        _aviso("SearXNG (local)",
+               "No está activo; se usa DuckDuckGo como alternativa de desarrollo.")
+    return _SEARXNG_ESTADO["ok"]
+
+
 # ---------------------------------------------------------------------------
 # CONECTORES GENÉRICOS (reutilizables para varias fuentes)
 # ---------------------------------------------------------------------------
@@ -276,7 +290,7 @@ async def _fallback_ddg_html(
             resp.raise_for_status()
     except Exception as exc:
         LOG.debug("Fallback DDG sin respuesta (%s)", type(exc).__name__)
-        return []
+        raise
 
     html = resp.text
     # Extrae bloques de resultados (<a class="result__a" href="...">titulo</a> y snippet)
@@ -356,16 +370,33 @@ async def buscar_rss(
     """Lee varios RSS en paralelo y filtra por las palabras de la búsqueda."""
     coincide = _predicado(q)
 
+    async def descargar(url: str):
+        """Prueba con el User-Agent del bot y, si falla, con uno de navegador."""
+        ultimo = None
+        for headers in (None, HEADERS_NAVEGADOR):
+            try:
+                async with LIMITADOR:
+                    resp = await client.get(url, timeout=10.0, follow_redirects=True,
+                                            **({"headers": headers} if headers else {}))
+                    resp.raise_for_status()
+                feed = await asyncio.to_thread(feedparser.parse, resp.content)
+                if not feed.version:
+                    tipo = resp.headers.get("content-type", "?").split(";")[0]
+                    raise RuntimeError(f"la respuesta no es un feed RSS/Atom (content-type: {tipo})")
+                return feed
+            except Exception as exc:
+                ultimo = exc
+        raise ultimo
+
     async def leer(nombre: str, url: str) -> list:
         try:
-            async with LIMITADOR:
-                resp = await client.get(url, timeout=10.0, follow_redirects=True)
-                resp.raise_for_status()
-            feed = await asyncio.to_thread(feedparser.parse, resp.content)
-            if not feed.version:
-                raise RuntimeError("La URL no devolvió un feed RSS/Atom válido")
+            feed = await descargar(url)
         except Exception as exc:
-            _aviso(nombre, f"RSS no disponible ({type(exc).__name__})")
+            if isinstance(exc, httpx.HTTPStatusError):
+                detalle = f"HTTP {exc.response.status_code}"
+            else:
+                detalle = f"{type(exc).__name__}: {exc}"[:120]
+            _aviso(nombre, f"RSS no disponible ({detalle}); revisa la URL del feed")
             return []
 
         out = []
@@ -526,6 +557,15 @@ async def buscar_cepal(client, q, limit) -> list:
 
 
 # ---------------------------------------------------------------------------
+async def buscar_europe_pmc(client, q, limit):
+    desde, hasta = VENTANA.get()
+    query = _operadores(q)
+    if desde or hasta:
+        query = f"({query}) AND FIRST_PDATE:[{desde or '1900-01-01'} TO {hasta or '2100-01-01'}]"
+    data = await _get_json(client, "https://www.ebi.ac.uk/europepmc/webservices/rest/search", {"query": query, "format": "json", "resultType": "core", "pageSize": limit})
+    return [_item(r.get("title"), r.get("journalTitle") or "Europe PMC", "https://europepmc.org/article/" + str(r.get("source")) + "/" + str(r.get("id")), "CIENTIFICA", doi=r.get("doi"), fecha=r.get("firstPublicationDate"), fragmento=r.get("abstractText")) for r in data.get("resultList", {}).get("result", []) if r.get("id") and r.get("source")]
+
+
 # REGISTRO DE FUENTES POR NIVEL  <-- aquí agregas/quitas fuentes
 # Cada entrada: (nombre_visible, función(client, q, limit))
 # ---------------------------------------------------------------------------
@@ -540,7 +580,6 @@ FUENTES: dict[str, list[tuple[str, Callable]]] = {
     ],
     "OFICIAL_INTERNACIONAL": [
         ("Banco Mundial", buscar_banco_mundial),
-        ("CEPAL", buscar_cepal),
         ("ONU/OCDE/FMI", partial(
             buscar_searxng, nivel="OFICIAL_INTERNACIONAL", etiqueta="Organismo internacional",
             sitios=["un.org", "oecd.org", "imf.org"])),
@@ -548,14 +587,13 @@ FUENTES: dict[str, list[tuple[str, Callable]]] = {
     "CIENTIFICA": [
         ("Crossref", buscar_crossref),
         ("OpenAlex", buscar_openalex),
-        ("SciELO", buscar_scielo),
-        ("ALICIA-Concytec", buscar_alicia),
+        ("Europe PMC", buscar_europe_pmc),
     ],
     "SENALES_TEMPRANAS": [
         ("Think tanks (RSS)", partial(buscar_rss, feeds=FEEDS_SENALES_TEMPRANAS, nivel="SENALES_TEMPRANAS")),
         ("Centros de investigación (SearXNG)", partial(
             buscar_searxng, nivel="SENALES_TEMPRANAS", etiqueta="Centro de investigación",
-            sitios=["iep.org.pe", "grade.org.pe", "ipe.org.pe", "ciup.up.edu.pe",
+            sitios=["iep.org.pe", "grade.org.pe", "ipe.org.pe", "up.edu.pe",
                     "gob.pe/ceplan", "brookings.edu"])),
     ],
     "ABIERTA": [
@@ -567,25 +605,81 @@ FUENTES: dict[str, list[tuple[str, Callable]]] = {
 }
 
 
+_GDELT_CACHE: dict = {}          # (consulta, limite) -> (timestamp, items)
+_GDELT_CACHE_TTL = 600.0         # 10 min: evita repetir la misma consulta mientras pruebas
+_GDELT_INTERVALO = 5.5           # GDELT pide ~1 petición cada 5 s
+_gdelt_ultimo = 0.0
+_gdelt_pausa_hasta = 0.0   # tras un 429 repetido, no se vuelve a llamar durante un rato
+_GDELT_PAUSA = 120.0
+_gdelt_lock = None
+
+
+async def _get_gdelt(client: httpx.AsyncClient, params: dict) -> dict:
+    """Llamada a GDELT con espaciado global y un reintento si responde 429."""
+    global _gdelt_ultimo, _gdelt_lock, _gdelt_pausa_hasta
+    if _gdelt_lock is None:
+        _gdelt_lock = asyncio.Lock()
+    url = "https://api.gdeltproject.org/api/v2/doc/doc"
+    restante = _gdelt_pausa_hasta - time.monotonic()
+    if restante > 0:
+        raise RuntimeError(f"GDELT en pausa por límite de uso; reintenta en {int(restante)} s")
+    tmo = httpx.Timeout(40.0, connect=30.0)  # GDELT es lento: ~15 s por llamada en la práctica
+    for intento in (1, 2):
+        async with _gdelt_lock:
+            espera = _GDELT_INTERVALO - (time.monotonic() - _gdelt_ultimo)
+            if espera > 0:
+                await asyncio.sleep(espera)
+            try:
+                resp = await client.get(url, params=params, timeout=tmo)
+            finally:
+                _gdelt_ultimo = time.monotonic()
+        if resp.status_code == 429 and intento == 1:
+            LOG.info("GDELT 429; reintentando una vez")
+            continue
+        if resp.status_code == 429:
+            _gdelt_pausa_hasta = time.monotonic() + _GDELT_PAUSA
+        resp.raise_for_status()
+        try:
+            data = resp.json()
+        except ValueError:
+            raise RuntimeError("GDELT no devolvió JSON (posible límite de uso)")
+        if not isinstance(data, dict):
+            raise RuntimeError("Formato JSON inesperado")
+        return data
+    raise RuntimeError("GDELT no respondió")
+
+
 async def buscar_gdelt(client, q, limit) -> list:
-    # GDELT exige comillas en consultas de varias palabras sin operadores
-    consulta = _operadores(q)
     # GDELT usa espacio como conjunción; no encerrar toda una ecuación entre comillas.
+    consulta = _operadores(q)
     partes = re.split(r'("[^"]*")', consulta)
     for i in range(0, len(partes), 2):
         partes[i] = re.sub(r"\bAND\b", " ", partes[i])
-    consulta = "".join(partes)
-    params = {"query": consulta, "mode": "ArtList", "maxrecords": limit, "format": "json"}
-    data = await _get_json(client, "https://api.gdeltproject.org/api/v2/doc/doc", params)
+    consulta = "".join(partes).strip()
+    # Según la documentación de GDELT, los OR deben ir entre paréntesis.
+    if re.search(r"\bOR\b", re.sub(r'"[^"]*"', "", consulta)) and not consulta.startswith("("):
+        consulta = f"({consulta})"
 
-    return [
+    clave = (consulta, limit)
+    hit = _GDELT_CACHE.get(clave)
+    if hit and time.monotonic() - hit[0] < _GDELT_CACHE_TTL:
+        return hit[1]
+
+    params = {"query": consulta, "mode": "ArtList", "maxrecords": limit, "format": "json"}
+    data = await _get_gdelt(client, params)
+    items = [
         _item(it.get("title"), it.get("domain", "GDELT"), it.get("url"),
               "ABIERTA", fecha=it.get("seendate"), tipo_fecha="DETECCION")
         for it in data.get("articles", [])
     ]
+    _GDELT_CACHE[clave] = (time.monotonic(), items)
+    return items
 
 
-FUENTES["ABIERTA"][0] = ("GDELT", buscar_gdelt)
+if os.getenv("GDELT_ACTIVO", "1") == "0":
+    FUENTES["ABIERTA"].pop(0)  # GDELT desactivado por variable de entorno
+else:
+    FUENTES["ABIERTA"][0] = ("GDELT", buscar_gdelt)
 
 
 # ---------------------------------------------------------------------------
@@ -616,6 +710,37 @@ def _resolver_niveles(niveles: Optional[List[str]]) -> List[str]:
     return list(dict.fromkeys(activos))
 
 
+_CACHE_CONSULTAS = {}
+_PAUSAS = {}
+_LOCKS = {}
+
+async def _consulta_controlada(fn, client, q, limite, nombre):
+    clave = (nombre, q, limite, VENTANA.get())
+    lock = _LOCKS.setdefault(nombre, asyncio.Lock())
+    async with lock:
+        ahora = time.monotonic()
+        hit = _CACHE_CONSULTAS.get(clave)
+        if hit and ahora-hit[0] < 300:
+            return hit[1]
+        if _PAUSAS.get(nombre, 0) > ahora:
+            _aviso(nombre, 'Fuente temporalmente en pausa por límite de solicitudes.')
+            return []
+        try:
+            items = await fn(client, q, limite)
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code == 429:
+                try:
+                    espera = max(60, int(exc.response.headers.get('Retry-After', '120')))
+                except ValueError:
+                    espera = 120
+                _PAUSAS[nombre] = time.monotonic() + espera
+            raise
+        if len(_CACHE_CONSULTAS) >= 256:
+            _CACHE_CONSULTAS.pop(next(iter(_CACHE_CONSULTAS)))
+        _CACHE_CONSULTAS[clave] = (time.monotonic(), items)
+        return items
+
+
 async def ejecutar_busqueda(
     q: str,
     niveles: Optional[List[str]] = None,
@@ -624,13 +749,20 @@ async def ejecutar_busqueda(
     hasta: Optional[date] = None,
     hecho_id: Optional[str] = None,
     incluir_fecha_deteccion: bool = False,
+    ctx=None, estricto_fecha=None,
 ) -> dict:
     """Lanza los conectores en paralelo y devuelve candidatos (nunca evidencia validada).
     Lanza ValueError ante parámetros inválidos."""
-    q = (q or "").strip()
+    from services.relevancia import construir_consultas, puntuar, pertinente
+    consultas = construir_consultas(ctx) if ctx else []
+    q = (q or (ctx.get("ecuacion") if ctx else "") or (consultas[0] if consultas else "")).strip()
+    consultas = list(dict.fromkeys([q, *consultas]))[:5]
+    estricto_fecha = not bool(ctx) if estricto_fecha is None else estricto_fecha
     if len(q) < 3:
         raise ValueError("Consulta demasiado corta")
-    _predicado(q)  # ValueError si la ecuación no es válida
+    if "," in q and not re.search(r'\b(AND|OR|NOT|Y|O|NO)\b', q) and '"' not in q:
+        q = " OR ".join('"'+x.strip()+'"' for x in q.split(",") if x.strip())
+    _predicado(q)
     if desde and hasta and desde > hasta:
         raise ValueError("La fecha desde debe ser anterior o igual a hasta")
     activos = _resolver_niveles(niveles)
@@ -638,14 +770,39 @@ async def ejecutar_busqueda(
     avisos: list = []
     tok_v = VENTANA.set((desde, hasta))
     tok_a = AVISOS.set(avisos)
-    nombres, tareas = [], []
+    nombres, tareas, consultas_tarea = [], [], []
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(20.0, connect=10.0),
                                      headers=HEADERS, follow_redirects=True) as client:
+            if ctx:
+                from services.estrategia_busqueda import estrategia
+                plan = estrategia(ctx, q)
+                consultas = list(dict.fromkeys([plan['territorial'], plan['pais'], plan['global_'], q]))
             for nivel in activos:
-                for nombre, fn in FUENTES[nivel]:
-                    nombres.append(f"{nivel} · {nombre}")
-                    tareas.append(asyncio.wait_for(fn(client, q, limite_por_fuente), timeout=25))
+                from services.fuentes_dirigidas import noticias, oms, portal_gob
+                fuentes = [(n,f) for n,f in FUENTES[nivel] if not (isinstance(f, partial) and f.func is buscar_searxng)]
+                if nivel == 'OFICIAL':
+                    entidades = {'salud':['minsa','ins'], 'economia':['mef','inei'], 'ambiente':['minam','ana'], 'seguridad':['mininter','pnp'], 'educacion':['minedu'], 'tecnologia':['concytec','pcm'], 'gobernanza':['pcm','jne'], 'riesgos':['indeci','cenepred']}
+                    fuentes = [('Portal '+e, partial(portal_gob, entidad=e)) for e in entidades.get(plan['tema'] if ctx else 'general', ['pcm'])]
+                elif nivel == 'OFICIAL_INTERNACIONAL' and ctx:
+                    fuentes = [('OMS RSS', oms)] if plan['tema']=='salud' else [('Banco Mundial', buscar_banco_mundial), ('CEPAL', buscar_cepal)] if plan['tema']=='economia' else []
+                    if not fuentes: _aviso(nivel, 'Sin conector directo configurado para esta tematica.')
+                elif nivel == 'ABIERTA':
+                    fuentes.append(('Google News RSS', noticias))
+                if ctx and nivel == 'CIENTIFICA':
+                    fuentes = [(n,f) for n,f in fuentes if (n != 'Europe PMC' or plan['tema']=='salud') and (n != 'OpenAlex' or OPENALEX_API_KEY)]
+                for nombre, fn in fuentes:
+                    if ctx:
+                        seleccion = ([plan['pais']] if nivel == 'OFICIAL' else [plan['global_']] if nivel == 'OFICIAL_INTERNACIONAL' else [plan['global_'] if nivel == 'CIENTIFICA' else plan['territorial'] if nivel == 'ABIERTA' else q])
+                    else:
+                        seleccion = [q]
+                    for consulta in dict.fromkeys(seleccion):
+                        texto = consulta
+                        if nombre in ('Crossref', 'Banco Mundial', 'OpenAlex'):
+                            texto = re.sub(r'\b(AND|OR|NOT|Y|O|NO)\b', ' ', texto).replace('"','').replace('(',' ').replace(')',' ')
+                        nombres.append(f"{nivel} · {nombre}")
+                        consultas_tarea.append(texto)
+                        tareas.append(asyncio.wait_for(_consulta_controlada(fn, client, texto, limite_por_fuente, nombres[-1]), timeout=60 if 'GDELT' in nombre else 45))
             respuestas = await asyncio.gather(*tareas, return_exceptions=True)
     finally:
         VENTANA.reset(tok_v)
@@ -655,21 +812,29 @@ async def ejecutar_busqueda(
     vistos_doi, vistos_url = set(), set()
     sin_fecha = 0
     descartados = 0
-    for nombre, res in zip(nombres, respuestas):
+    for nombre, res, consulta_real in zip(nombres, respuestas, consultas_tarea):
         if isinstance(res, Exception):
             # No exponer URLs de solicitudes con claves de API.
             status = res.response.status_code if isinstance(res, httpx.HTTPStatusError) else None
             LOG.warning("Fallo en %s (%s, HTTP %s)", nombre, type(res).__name__, status)
             errores.append({"fuente": nombre, "error": type(res).__name__, "http": status})
             continue
-        conteo[nombre] = len(res)
+        conteo[nombre] = conteo.get(nombre, 0) + len(res)
         for it in res:
             if not it["url"] or it["titulo"] == "Sin título":
                 descartados += 1
                 continue
-            if not _en_ventana(it, desde, hasta, incluir_fecha_deteccion):
+            it = dict(it)
+            desconocida = not it.get("fecha") or len(it["fecha"]) != 10
+            if ctx and desconocida and not estricto_fecha:
+                it["tipo_fecha"] = "DESCONOCIDA"
+            elif not _en_ventana(it, desde, hasta, incluir_fecha_deteccion):
                 sin_fecha += 1
                 continue
+            if ctx and not pertinente(it, ctx):
+                descartados += 1
+                continue
+            it["consulta_utilizada"] = consulta_real
             doi, url = it["doi"], it["url"]
             if (doi and doi in vistos_doi) or url in vistos_url:
                 continue
@@ -678,6 +843,10 @@ async def ejecutar_busqueda(
             vistos_url.add(url)
             it["hecho_id"] = hecho_id
             it["conector"] = nombre
+            if ctx:
+                it["puntaje"], it["motivos"] = puntuar(it, ctx)
+                it["ya_incorporado"] = any(it["id"] == x.get("id") or it["url"] == x.get("url") for x in ctx.get("incorporados", []))
+                it["dirigido"] = "Portal " in nombre or "OMS RSS" in nombre
             items.append(it)
     if desde or hasta:
         avisos.append({"fuente": "Filtro temporal", "aviso": f"{sin_fecha} resultados fuera del intervalo o sin fecha de publicación exacta; GDELT informa detección, no publicación; su inclusión temporal es opcional."})
@@ -689,12 +858,18 @@ async def ejecutar_busqueda(
         if clave_aviso not in vistos_aviso:
             vistos_aviso.add(clave_aviso)
             avisos_unicos.append(av)
+    if ctx:
+        items.sort(key=lambda i: (i["puntaje"], i.get("fecha") or ""), reverse=True)
+        avisos_unicos.append({"fuente":"Fuentes dirigidas", "aviso":"Portales y RSS candidatos consultados directamente; su disponibilidad y pertinencia deben verificarse. Google News se clasifica como fuente abierta."})
+        if any(i["tipo_fecha"] == "DESCONOCIDA" for i in items):
+            avisos_unicos.append({"fuente":"Filtro temporal", "aviso":"Se conservan candidatos sin fecha exacta."})
     return {
+        "consultas_usadas": consultas, "conectores_usados": list(dict.fromkeys(nombres)), "modalidad": ctx["modalidad"] if ctx else "EXPLORATORIA",
         "query": q,
         "total": len(items),
         "conteo_por_fuente": conteo,
-        "errores_fuentes": errores,
-        "avisos": avisos,
+        "errores_fuentes": list({(e["fuente"], e["http"], e["error"]): e for e in errores}.values()),
+        "avisos": avisos_unicos,
         "descartados_sin_enlace_o_titulo": descartados,
         "items": items,
     }

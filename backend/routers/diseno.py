@@ -1,11 +1,12 @@
 """Fase 1: diseño de vigilancia (por ahora solo lectura; los datos salen del seed)."""
 from fastapi import APIRouter, Depends, HTTPException
 
+from metodologia import etiqueta
 from config import API_PREFIX
 from schemas import DisenoTerritorio
 from storage import JsonStore, get_store
 
-router = APIRouter(prefix=API_PREFIX, tags=["Fase 1 · diseño"])
+router = APIRouter(prefix=API_PREFIX, tags=[etiqueta(1)])
 
 
 @router.get("/{territorio}/diseno", response_model=DisenoTerritorio, response_model_exclude_none=True)

@@ -225,7 +225,7 @@ export const VIGILANCIA_CAPTACION: Record<string, CapturaTerritorio> = {
         fechaCaptacion: '2025-03-20', periodoReferencia: 'SE 11-2025',
         hallazgo: '4 casos acumulados de IRAG inusitada, todos descartados. Se notificó 1 caso en la semana.',
         valorIndicador: '4 acumulados (1 en la semana)',
-        fuente: 'DIRESA Callao – Boletín Epidemiológico SE 11-2025', nivelFuente: 'OFICIAL', origen: 'PRIMARIA',
+        fuente: 'DIRESA Callao – Boletín Epidemiológico SE 11-2025', nivelFuente: 'OFICIAL', origen: 'OFICIAL',
         enlace: 'https://www.diresacallao.gob.pe/wdiresa/documentos/boletin/epidemiologia/FILE0002752025.pdf',
         mecanismo: 'MANUAL', direccion: 'NEUTRA'
       },
@@ -234,7 +234,7 @@ export const VIGILANCIA_CAPTACION: Record<string, CapturaTerritorio> = {
         fechaCaptacion: '2025-04-03', periodoReferencia: 'SE 13-2025',
         hallazgo: '48 casos acumulados de IRAG inusitada: 10 confirmados (21 %), 32 descartados (67 %) y 6 probables (13 %). En la SE 13 se notificaron 12 casos; en la misma semana de 2024 no hubo casos.',
         valorIndicador: '48 acumulados (12 en la semana)',
-        fuente: 'DIRESA Callao – Boletín Epidemiológico SE 13-2025', nivelFuente: 'OFICIAL', origen: 'PRIMARIA',
+        fuente: 'DIRESA Callao – Boletín Epidemiológico SE 13-2025', nivelFuente: 'OFICIAL', origen: 'OFICIAL',
         enlace: 'https://www.diresacallao.gob.pe/wdiresa/documentos/boletin/epidemiologia/FILE0003302025.pdf',
         mecanismo: 'MANUAL', direccion: 'CONSISTENTE'
       },
@@ -242,7 +242,7 @@ export const VIGILANCIA_CAPTACION: Record<string, CapturaTerritorio> = {
         id: 'ev-3', hechoId: 'HP2',
         fechaCaptacion: '2025-04-04', periodoReferencia: 'SE 13-2025',
         hallazgo: 'Nota periodística que repite las cifras del boletín de la DIRESA sin aportar datos propios.',
-        fuente: 'Prensa local', nivelFuente: 'ABIERTA', origen: 'REPRODUCCION',
+        fuente: 'Prensa local', nivelFuente: 'ABIERTA', origen: 'ABIERTA',
         enlace: '',
         mecanismo: 'SEMIAUTOMATIZADA', direccion: 'CONSISTENTE'
       }

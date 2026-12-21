@@ -76,6 +76,8 @@ export interface HechoPrecursor {
 export interface DisenoEscenario {
   instrumento: string;
   horizonte: string;
+  url?: string;
+  estado?: string;
   insumos: InsumoPlan[];             // etapa 1
   elementos: ElementoEscenario[];    // etapa 2
 }
@@ -90,7 +92,7 @@ export interface DisenoTerritorio {
 export type NivelFuente = 'OFICIAL' | 'CIENTIFICA' | 'SENAL_TEMPRANA' | 'ABIERTA';
 export type MecanismoCaptacion = 'AUTOMATIZADA' | 'SEMIAUTOMATIZADA' | 'MANUAL';
 export type DireccionSenal = 'CONSISTENTE' | 'CONTRARIA' | 'NEUTRA' | 'INCIERTA';
-export type OrigenEvidencia = 'PRIMARIA' | 'REPRODUCCION';   // fuente primaria independiente o reproducción de otra
+export type OrigenEvidencia = 'OFICIAL' | 'CIENTIFICA' | 'ABIERTA' | 'MANUAL';   // fuente primaria independiente o reproducción de otra
 
 export interface FuenteBusqueda {
   nombre: string;
@@ -108,6 +110,7 @@ export interface ReferenciaPlan {
 
 /** Asistente · paso 2: lo que el ONP ya tiene sobre el hecho y sus elementos prospectivos. */
 export interface AntecedenteOnp {
+  archivo?: string; pagina?: number; url?: string; fecha?: string; puntaje?: number;
   id: string;
   tipo: 'Ficha' | 'Indicador' | 'Análisis';
   titulo: string;
@@ -116,6 +119,7 @@ export interface AntecedenteOnp {
 
 /** Asistente · paso 3: resultado de la búsqueda abierta en entornos externos. */
 export interface ResultadoExterno {
+  trazabilidad?: Record<string, unknown>;
   id: string;
   titulo: string;
   fuente: string;
@@ -144,6 +148,7 @@ export interface MaterialBusqueda {
 
 /** Perfil de búsqueda configurado en el ONP: resultado del asistente (paso 4). */
 export interface PerfilBusqueda {
+  indicador?: string; lineaBase?: string; umbral?: string; fuente?: string;
   hechoId: string;
   modalidad: 'DIRIGIDA' | 'EXPLORATORIA';
   informacionRequerida: string;
@@ -162,6 +167,7 @@ export interface PerfilBusqueda {
 
 /** Registro de la matriz de captación. Es un insumo de trabajo, no una evidencia validada. */
 export interface EvidenciaCaptada {
+  trazabilidad?: Record<string, unknown>;
   id: string;
   hechoId: string;
   fechaCaptacion: string;      // ISO yyyy-MM-dd: cuándo se registró
@@ -171,6 +177,7 @@ export interface EvidenciaCaptada {
   fuente: string;
   nivelFuente: NivelFuente;
   origen: OrigenEvidencia;
+  confianza?: 'ALTA' | 'MEDIA' | 'BAJA' | 'POR_DEFINIR';
   enlace: string;
   mecanismo: MecanismoCaptacion;
   direccion: DireccionSenal;
@@ -214,6 +221,7 @@ export interface ValoracionHecho {
 }
 export type SituacionEscenario = 'En vigilancia – evaluación parcial' | 'Sin cambio concluyente' | 'Aproximación' | 'Alejamiento' | 'Transformación' | 'Materialización';
 export interface AlertaVigilancia {
+  hechoIds?: string[];
   id: string;
   nivel: EstadoHecho;
   situacion: SituacionEscenario;

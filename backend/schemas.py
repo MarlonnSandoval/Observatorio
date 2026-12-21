@@ -12,7 +12,7 @@ TipoUmbral = Literal["NORMATIVO", "HISTORICO", "TENDENCIAL", "EXPERTOS", "EVENTO
 NivelFuente = Literal["OFICIAL", "CIENTIFICA", "SENAL_TEMPRANA", "ABIERTA"]
 MecanismoCaptacion = Literal["AUTOMATIZADA", "SEMIAUTOMATIZADA", "MANUAL"]
 DireccionSenal = Literal["CONSISTENTE", "CONTRARIA", "NEUTRA", "INCIERTA"]
-OrigenEvidencia = Literal["PRIMARIA", "REPRODUCCION"]
+OrigenEvidencia = Literal["OFICIAL", "CIENTIFICA", "ABIERTA", "MANUAL"]
 Nivel3 = Literal["ALTA", "MEDIA", "BAJA"]
 FechaIso = Annotated[str, StringConstraints(pattern=r"^\d{4}-\d{2}-\d{2}$")]   # yyyy-MM-dd
 
@@ -39,6 +39,10 @@ class HechoPrecursor(BaseModel):
     elementoId: str
     tipo: TipoHecho
     descripcion: str
+    origen: str = "PDF_EXTERNO"
+    estado: str = "PROPUESTO"
+    prioridad: str = "POR_DEFINIR"
+    req_info: str = "POR_DEFINIR"
     razonamiento: RazonamientoHecho
     indicador: str
     lineaBase: str
@@ -51,6 +55,9 @@ class HechoPrecursor(BaseModel):
 class DisenoEscenario(BaseModel):
     instrumento: str
     horizonte: str
+    origen: str = "PDF_EXTERNO"
+    estado: str = "PROPUESTO"
+    url: str = ""
     insumos: List[InsumoPlan]
     elementos: List[ElementoEscenario]
 
@@ -75,6 +82,16 @@ class ReferenciaPlan(BaseModel):
 
 
 class AntecedenteOnp(BaseModel):
+    archivo: Optional[str] = None
+    pagina: Optional[int] = None
+    url: Optional[str] = None
+    fecha: Optional[str] = None
+    fechaCaptacion: Optional[str] = None
+    consulta: Optional[str] = None
+    puntaje: Optional[float] = None
+    motivos: List[str] = []
+    origen: Optional[str] = None
+    estado: Optional[str] = None
     id: str
     tipo: Literal["Ficha", "Indicador", "Análisis"]
     titulo: str
@@ -82,6 +99,7 @@ class AntecedenteOnp(BaseModel):
 
 
 class ResultadoExterno(BaseModel):
+    trazabilidad: Optional[dict] = None
     id: str
     titulo: str
     fuente: str
@@ -101,6 +119,10 @@ class MaterialBusqueda(BaseModel):
 
 
 class PerfilBusqueda(BaseModel):
+    indicador: Optional[str] = None
+    lineaBase: Optional[str] = None
+    umbral: Optional[str] = None
+    fuente: Optional[str] = None
     hechoId: str
     modalidad: Literal["DIRIGIDA", "EXPLORATORIA"]
     informacionRequerida: str
@@ -118,6 +140,7 @@ class PerfilBusqueda(BaseModel):
 
 
 class EvidenciaCaptada(BaseModel):
+    trazabilidad: Optional[dict] = None
     id: str = ""
     hechoId: str
     fechaCaptacion: FechaIso
@@ -130,6 +153,7 @@ class EvidenciaCaptada(BaseModel):
     enlace: str = ""
     mecanismo: MecanismoCaptacion
     direccion: DireccionSenal
+    confianza: Literal["ALTA", "MEDIA", "BAJA", "POR_DEFINIR"] = "POR_DEFINIR"
 
 
 class EvaluacionSenal(BaseModel):
@@ -182,6 +206,7 @@ class ValoracionHecho(BaseModel):
     desactualizada: bool = False
 
 class AlertaVigilancia(BaseModel):
+    hechoIds: list[str] | None = None
     id: str = ''
     nivel: EstadoHecho
     situacion: Literal['En vigilancia – evaluación parcial', 'Sin cambio concluyente', 'Aproximación', 'Alejamiento', 'Transformación', 'Materialización']

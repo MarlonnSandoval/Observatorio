@@ -2,18 +2,19 @@
 from datetime import date
 from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException
+from metodologia import etiqueta
 from config import API_PREFIX
 from schemas import ValoracionHecho, AlertaVigilancia
 from storage import JsonStore, get_store
 from routers.captacion import _exigir_hecho
 
-router = APIRouter(prefix=API_PREFIX, tags=['Fase 3'])
+router = APIRouter(prefix=API_PREFIX, tags=[etiqueta(3)])
 
 def evidencias(store, territorio, hecho_id):
     return {e['id']: e for e in (store.leer(territorio, 'captacion') or {}).get('evidencias', []) if e['hechoId'] == hecho_id}
 
 def evaluar(v, ev):
-    return bool(v['estado'] != 'PENDIENTE' and v['criticidad'] != 'Por definir' and v['justificacion'].strip() and v['actualizacion'].strip() and (not v['ruptura'] or v['estado'] == 'ROJO') and any(i in ev for i in v['evidenciaIds']))
+    return bool(v['estado'] != 'PENDIENTE' and v['criticidad'] != 'Por definir' and v['justificacion'].strip() and v['actualizacion'].strip() and (not v['ruptura'] or v['estado'] == 'ROJO') and any(i in ev and ev[i].get('confianza', 'POR_DEFINIR') != 'POR_DEFINIR' for i in v['evidenciaIds']))
 
 @router.get('/{territorio}/valoraciones', response_model=dict[str, ValoracionHecho])
 def obtener(territorio: str, store: JsonStore = Depends(get_store)):
@@ -44,6 +45,10 @@ def registrar(territorio, escenario_id, cuerpo, store, emitir):
         raise HTTPException(404, 'Escenario no encontrado')
     elementos = {e['elementoId'] for e in escenario['elementos']}
     hs = [h['id'] for h in d['hechos'] if h['elementoId'] in elementos]
+    if cuerpo.hechoIds is not None:
+        if not cuerpo.hechoIds or not set(cuerpo.hechoIds).issubset(hs):
+            raise HTTPException(422, "Selección de hechos inválida")
+        hs = [h for h in hs if h in cuerpo.hechoIds]
     vs = obtener(territorio, store)
     completas = [vs[h] for h in hs if h in vs and vs[h]['completa']]
     if not completas or (emitir and cuerpo.nivel == 'PENDIENTE') or not cuerpo.corte.strip() or not cuerpo.interpretacion.strip():
@@ -52,7 +57,7 @@ def registrar(territorio, escenario_id, cuerpo, store, emitir):
         raise HTTPException(422, 'La evaluación del escenario aún es parcial')
     registro = cuerpo.model_dump()
     registro.update(id=('al-' if emitir else 'res-')+uuid4().hex, fecha=date.today().isoformat())
-    snapshot = {**registro, 'escenarioId': escenario_id, 'valoraciones': {h: vs[h] for h in hs if h in vs}}
+    snapshot = {**registro, 'tasa_activacion': 100 * sum(v['estado'] in ('AMARILLO','NARANJA','ROJO') for v in completas) / len(hs) if hs else None, 'total': len(hs), 'valorados': len(completas), 'escenarioId': escenario_id, 'valoraciones': {h: vs[h] for h in hs if h in vs}}
     store.modificar(territorio, 'alertas' if emitir else 'resultados', lambda a: {'items': a.get('items', []) + [snapshot]}, crear=dict)
     return registro
 

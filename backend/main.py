@@ -8,11 +8,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from config import CORS_ORIGINS, VERSION
-from routers import busqueda, captacion, diseno, analisis
+from config import CORS_ORIGINS, VERSION, API_PREFIX
+from metodologia import TITULO, FASES
+from routers import busqueda, captacion, diseno, analisis, retroalimentacion
 from storage import NoEncontrado
 
-app = FastAPI(title="Vigilancia Estratégica ONP", version=VERSION)
+app = FastAPI(title=TITULO, version=VERSION)
 
 app.add_middleware(
     CORSMiddleware,
@@ -41,3 +42,8 @@ app.include_router(busqueda.router)
 app.include_router(diseno.router)
 app.include_router(captacion.router)
 app.include_router(analisis.router)
+app.include_router(retroalimentacion.router)
+
+@app.get(API_PREFIX + "/proceso")
+def proceso():
+    return {"fases": FASES}

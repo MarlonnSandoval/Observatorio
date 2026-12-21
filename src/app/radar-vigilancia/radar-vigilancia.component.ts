@@ -24,6 +24,7 @@ interface HeroSlide {
 
 /** Estado del asistente de estrategia de búsqueda (Paso 2, Etapa 1). */
 interface AsistenteBusqueda {
+  indicador: string; lineaBase: string; umbral: string; fuente: string;
   paso: 1 | 2 | 3 | 4;
   planIds: string[];
   onpIds: string[];
@@ -58,15 +59,30 @@ export class RadarVigilanciaComponent implements OnInit {
   readonly regions: MapRegionPath[] = MAP_REGIONS;
   readonly categorias = CATEGORIAS_VIG;
   readonly etapasPaso1 = [
-    'Recuperar los insumos del plan',
-    'Reconstruir la secuencia lógica',
-    'Identificar hechos precursores',
-    'Definir indicadores, fuentes y umbrales'
+    'Recuperar insumos existentes',
+    'Reconstruir la secuencia lógica del escenario',
+    'Identificar hechos precursores observables y potenciales'
   ];
   readonly pasosBusqueda = ['Insumos del plan', 'Búsqueda en el ONP', 'Búsqueda abierta', 'Configuración en el ONP'];
   readonly direcciones: DireccionSenal[] = ['CONSISTENTE', 'CONTRARIA', 'NEUTRA', 'INCIERTA'];
   readonly nivelesFuente: NivelFuente[] = ['OFICIAL', 'CIENTIFICA', 'SENAL_TEMPRANA', 'ABIERTA'];
 
+  pasoDiseno = 1;
+  instrumentoElegido = '';
+  readonly pasosDiseno = ['Seleccionar territorio e instrumento', 'Seleccionar escenario y elementos de futuro prioritarios', 'Identificar y priorizar hechos precursores'];
+  get instrumentosDisponibles(): string[] {
+    return [...new Set(Object.values(this.diseno?.escenarios ?? {}).map(d => d.instrumento).filter(Boolean))];
+  }
+  get escenariosInstrumento(): FichaCatalogo[] {
+    return this.getFichas('Escenarios').filter(f => this.getDisenoEscenario(f)?.instrumento === this.instrumentoElegido);
+  }
+  continuarContexto(): void {
+    if (!this.instrumentosDisponibles.includes(this.instrumentoElegido)) return;
+    if (!this.fichaActiva || !this.escenariosInstrumento.includes(this.fichaActiva)) {
+      this.seleccionarFicha(this.escenariosInstrumento[0] ?? null);
+    }
+    this.pasoDiseno = 2;
+  }
   selectedRegion: string | null = null;
   errorServicio = '';
   pasoActivo = 0;                                   // 0 = Paso 1, 1 = Paso 2 ...
@@ -81,11 +97,12 @@ export class RadarVigilanciaComponent implements OnInit {
   captacion: CapturaTerritorio | null = null;       // búsqueda y captación (Fase 2)
 
   selectRegion(regionName: string): void {
+    this.pasoDiseno = 1; this.instrumentoElegido = "";
     this.limpiarAnalisis();
     this.pasoActivo = 0;
     this.selectedRegion = regionName;
     this.errorServicio = '';
-    this.fichaVigilada = null;
+    this.fichaVigilada = null; this.hechosVigiladosCache = [];
     this.fichaActiva = null;
     this.fichas = [];
     this.diseno = null;
@@ -103,7 +120,7 @@ export class RadarVigilanciaComponent implements OnInit {
         this.diseno = diseno;
         this.captacion = captacion;
         this.valoracionesGuardadas = valoraciones;
-        this.fichaVigilada = null;
+        this.fichaVigilada = null; this.hechosVigiladosCache = [];
         this.asistente = null;
         this.seleccionarCategoria('Escenarios');
       },
@@ -122,13 +139,14 @@ export class RadarVigilanciaComponent implements OnInit {
   }
 
   resetearFiltroGlobal(): void {
+    this.pasoDiseno = 1; this.instrumentoElegido = "";
     this.limpiarAnalisis();
     this.pasoActivo = 0;
     this.selectedRegion = null;
     this.fichas = [];
     this.diseno = null;
     this.captacion = null;
-    this.fichaVigilada = null;
+    this.fichaVigilada = null; this.hechosVigiladosCache = [];
     this.fichaActiva = null;
     this.asistente = null;
     this.elementoResaltado = null;
@@ -154,6 +172,19 @@ export class RadarVigilanciaComponent implements OnInit {
   // =====================================================================
   categoriaActiva: CategoriaVig = 'Escenarios';
   fichaActiva: FichaCatalogo | null = null;
+  elementosPriorizados: string[] = [];
+  hechosPriorizados: string[] = [];
+  idsVigilados: string[] = [];
+  prioridades: Record<string, string> = {};
+  necesidades: Record<string, string> = {};
+  alternarPrioridadElemento(id: string): void {
+    this.elementosPriorizados = this.elementosPriorizados.includes(id) ? this.elementosPriorizados.filter(x => x !== id) : [...this.elementosPriorizados, id];
+    this.hechosPriorizados = this.hechosPriorizados.filter(x => this.getHechos(this.fichaActiva).some(h => h.id === x && this.elementosPriorizados.includes(h.elementoId)));
+  }
+  alternarHechoPrioritario(id: string): void {
+    this.hechosPriorizados = this.hechosPriorizados.includes(id) ? this.hechosPriorizados.filter(x => x !== id) : [...this.hechosPriorizados, id];
+  }
+  get candidatos(): HechoPrecursor[] { return this.getHechos(this.fichaActiva).filter(h => this.elementosPriorizados.includes(h.elementoId)); }
   elementoResaltado: string | null = null;
   hechoRazonamiento: string | null = null;
   senalEnRevision: SenalHorizonte | null = null;    // señal devuelta desde el Paso 2
@@ -171,11 +202,13 @@ export class RadarVigilanciaComponent implements OnInit {
     this.elementoResaltado = null;
     this.hechoRazonamiento = null;
     const lista = this.getFichas(categoria);
-    this.fichaActiva = lista.find(f => this.tieneDiseno(f)) ?? lista[0] ?? null;
+    const ficha = lista.find(f => this.tieneDiseno(f)) ?? lista[0];
+    if (ficha) this.seleccionarFicha(ficha); else this.fichaActiva = null;
   }
 
-  seleccionarFicha(ficha: FichaCatalogo): void {
+  seleccionarFicha(ficha: FichaCatalogo | null): void {
     this.fichaActiva = ficha;
+    this.elementosPriorizados = []; this.hechosPriorizados = []; this.prioridades = {}; this.necesidades = {};
     this.elementoResaltado = null;
     this.hechoRazonamiento = null;
   }
@@ -201,13 +234,12 @@ export class RadarVigilanciaComponent implements OnInit {
   /** Estado de las 4 etapas del diseño de un escenario. */
   getEtapasCompletas(ficha: FichaCatalogo | null): boolean[] {
     const d = this.getDisenoEscenario(ficha);
-    if (!d) { return [false, false, false, false]; }
+    if (!d) { return [false, false, false]; }
     const hs = this.getHechos(ficha);
     return [
       d.insumos.length > 0,
-      d.elementos.length > 0,
-      hs.length > 0 && hs.every(h => !!h.razonamiento?.aspecto && !!h.razonamiento?.cambio && !!h.razonamiento?.manifestacion),
-      hs.length > 0 && hs.every(h => !!h.indicador && !!h.lineaBase && !!h.fuente && !!h.periodicidad && !!h.umbral)
+      ficha?.id === this.fichaActiva?.id && this.elementosPriorizados.length > 0,
+      ficha?.id === this.fichaActiva?.id && this.hechosPriorizados.length > 0
     ];
   }
 
@@ -224,8 +256,8 @@ export class RadarVigilanciaComponent implements OnInit {
       return this.getHechos(ficha).length > 0 ? 'Con hechos precursores' : 'Sin hechos';
     }
     const n = this.getAvance(ficha);
-    if (n === 4) { return 'Diseño completo'; }
-    return n > 0 ? 'Diseño en curso (' + n + '/4)' : 'Sin diseño';
+    if (n === 3) { return 'Diseño completo'; }
+    return n > 0 ? 'Diseño en curso (' + n + '/3)' : 'Sin diseño';
   }
 
   getClaseDiseno(ficha: FichaCatalogo): string {
@@ -233,12 +265,12 @@ export class RadarVigilanciaComponent implements OnInit {
       return this.getHechos(ficha).length > 0 ? 'estado-configurado' : 'sin-diseno';
     }
     const n = this.getAvance(ficha);
-    return n === 4 ? 'hecho-observable' : n > 0 ? 'estado-configurado' : 'sin-diseno';
+    return n === 3 ? 'hecho-observable' : n > 0 ? 'estado-configurado' : 'sin-diseno';
   }
 
   /** Solo un escenario con las 4 etapas completas puede pasar al Paso 2. */
   get puedeIniciar(): boolean {
-    return !!this.fichaActiva && this.fichaActiva.categoria === 'Escenarios' && this.getAvance(this.fichaActiva) === 4;
+    return !!this.fichaActiva && this.fichaActiva.categoria === 'Escenarios' && this.getEtapasCompletas(this.fichaActiva).every(Boolean);
   }
 
   getElementosEscenario(escenario: FichaCatalogo): { ficha: FichaCatalogo; justificacion: string }[] {
@@ -315,8 +347,8 @@ export class RadarVigilanciaComponent implements OnInit {
     const libro = new ExcelJS.Workbook();
     this.agregarHoja(libro, 'Insumos del plan', ['Territorio', 'Escenario', 'Instrumento', 'Horizonte', 'Tipo de insumo', 'Información'],
       (d?.insumos ?? []).map(i => [this.selectedRegion, f.titulo, d?.instrumento, d?.horizonte, i.tipo, i.informacion]));
-    this.agregarHoja(libro, 'Diseño', ['Territorio', 'Escenario', 'Elemento de futuro', 'HP', 'Hecho precursor', 'Tipo', 'Aspecto relevante', 'Cambio de trayectoria', 'Manifestación anticipatoria', 'Indicador o proxy', 'Línea base', 'Fuente', 'Periodicidad', 'Tipo de umbral', 'Umbral'],
-      this.getHechos(f).map(h => [this.selectedRegion, f.titulo, this.getTituloElemento(h.elementoId), h.id, h.descripcion, h.tipo, h.razonamiento.aspecto, h.razonamiento.cambio, h.razonamiento.manifestacion, h.indicador, h.lineaBase, h.fuente, h.periodicidad, this.getEtiquetaUmbral(h.tipoUmbral), h.umbral]));
+    this.agregarHoja(libro, 'Diseño', ['Territorio', 'Escenario', 'Elemento de futuro', 'HP', 'Hecho precursor', 'Tipo', 'Prioridad', 'Necesidad de información'],
+      this.getHechos(f).filter(h => this.hechosPriorizados.includes(h.id)).map(h => [this.selectedRegion, f.titulo, this.getTituloElemento(h.elementoId), h.id, h.descripcion, h.tipo, this.prioridades[h.id] || 'Alta', this.necesidades[h.id] || 'Sí']));
     await this.guardarExcel(libro, 'matriz-diseno-vigilancia.xlsx');
   }
 
@@ -324,11 +356,14 @@ export class RadarVigilanciaComponent implements OnInit {
     if (!this.puedeIniciar || !this.fichaActiva) { return; }
     this.limpiarAnalisis();
     this.fichaVigilada = this.fichaActiva;
+    this.idsVigilados = [...this.hechosPriorizados];
     this.valoraciones = JSON.parse(JSON.stringify(this.valoracionesGuardadas));
 
+    this.actualizarHechosVigilados();
     this.hechoActivoId = this.hechosVigilados[0]?.id ?? null;
     this.pestanaPaso2 = 'ESTRATEGIA';
-    this.asistente = null;
+    if (this.hechoActivoId) { this.abrirAsistente(this.hechoActivoId); }
+    this.pasoCaptacion = 4;
     this.pasoActivo = 1;
   }
 
@@ -342,6 +377,7 @@ export class RadarVigilanciaComponent implements OnInit {
   pestanaPaso2: 'ESTRATEGIA' | 'EVIDENCIA' = 'ESTRATEGIA';
   asistente: AsistenteBusqueda | null = null;
 
+  pasoCaptacion: 4 | 5 = 4;
   mostrarModalEvidencia = false;
   errorEvidencia = '';
   nuevaEvidencia = this.evidenciaVacia();
@@ -353,9 +389,12 @@ export class RadarVigilanciaComponent implements OnInit {
     return !!this.fichaVigilada;
   }
 
-  get hechosVigilados(): HechoPrecursor[] {
-    return this.getHechos(this.fichaVigilada);
+  private hechosVigiladosCache: HechoPrecursor[] = [];
+  get hechosVigilados(): HechoPrecursor[] { return this.hechosVigiladosCache; }
+  private actualizarHechosVigilados(): void {
+    this.hechosVigiladosCache = this.getHechos(this.fichaVigilada).filter(h => this.idsVigilados.includes(h.id)).map(h => { const p = this.getPerfil(h.id); return p ? { ...h, indicador: p.indicador || h.indicador, lineaBase: p.lineaBase || h.lineaBase, umbral: p.umbral || h.umbral, fuente: p.fuente || h.fuente, periodicidad: p.frecuencia || h.periodicidad } : h; });
   }
+  trackByHecho(index: number, hecho: HechoPrecursor): string { return hecho.id; }
 
   get hechoActivo(): HechoPrecursor | null {
     return this.hechosVigilados.find(h => h.id === this.hechoActivoId) ?? null;
@@ -375,7 +414,8 @@ export class RadarVigilanciaComponent implements OnInit {
 
   seleccionarHecho(hechoId: string): void {
     this.hechoActivoId = hechoId;
-    this.asistente = null;
+    this.pestanaPaso2 = this.pasoCaptacion === 5 && this.getPerfil(hechoId) ? 'EVIDENCIA' : 'ESTRATEGIA';
+    this.abrirAsistente(hechoId);
   }
 
   getPerfil(hechoId: string): PerfilBusqueda | undefined {
@@ -456,6 +496,7 @@ export class RadarVigilanciaComponent implements OnInit {
     const p = this.getPerfil(hechoId);
     const h = this.hechosVigilados.find(x => x.id === hechoId);
     this.asistente = p ? {
+      indicador: h?.indicador || "POR_DEFINIR", lineaBase: h?.lineaBase || "POR_DEFINIR", umbral: h?.umbral || "POR_DEFINIR", fuente: h?.fuente || "POR_DEFINIR",
       paso: 1,
       planIds: [...p.planIds], onpIds: [...p.onpIds], externosIds: [...p.externosIds],
       terminos: p.terminos.join(', '), ecuacion: p.ecuacion, filtros: p.filtros,
@@ -467,9 +508,10 @@ export class RadarVigilanciaComponent implements OnInit {
       modalidad: p.modalidad, informacionRequerida: p.informacionRequerida, acceso: p.acceso,
       mecanismo: p.mecanismo, frecuencia: p.frecuencia, pertinencia: p.pertinencia
     } : {
+      indicador: h?.indicador || "POR_DEFINIR", lineaBase: h?.lineaBase || "POR_DEFINIR", umbral: h?.umbral || "POR_DEFINIR", fuente: h?.fuente || "POR_DEFINIR",
       paso: 1,
       planIds: [], onpIds: [], externosIds: [],
-      terminos: '', ecuacion: '', filtros: '',
+      terminos: h?.descripcion || '', ecuacion: '', filtros: '',
       niveles: [...this.nivelesFuente], buscado: false,
       resultados: [], buscando: false, errorBusqueda: '', errorGuardado: '', avisosBusqueda: [],
       fuentes: [],
@@ -517,6 +559,25 @@ export class RadarVigilanciaComponent implements OnInit {
   }
 
   // Búsqueda abierta: consulta los conectores del backend (fuentes oficiales, científicas, señales tempranas y abiertas)
+  buscandoOnp = false;
+  avisoOnp = '';
+  buscarOnp(hechoId: string): void {
+    const cap = this.captacion, region = this.selectedRegion;
+    if (!cap || !region || this.buscandoOnp) return;
+    this.buscandoOnp = true; this.avisoOnp = '';
+    this.catalogo.buscarOnp(region, hechoId).subscribe({
+      next: r => {
+        this.buscandoOnp = false;
+        if (this.captacion !== cap) return;
+        this.incorporarExternos(cap, hechoId, []);
+        const m = cap.material.find(x => x.hechoId === hechoId)!;
+        const ids = new Set(m.antecedentesOnp.map(x => x.id));
+        m.antecedentesOnp = [...m.antecedentesOnp, ...r.items.filter(x => !ids.has(x.id))];
+        this.avisoOnp = [r.items.length + ' fragmentos recuperados.', ...r.avisos].join(' ');
+      }, error: (e: Error) => { this.buscandoOnp = false; this.avisoOnp = e.message; }
+    });
+  }
+
   buscar(): void {
     const a = this.asistente;
     if (!a || a.buscando) { return; }
@@ -535,7 +596,7 @@ export class RadarVigilanciaComponent implements OnInit {
     a.buscando = true;
     a.errorBusqueda = '';
     a.avisosBusqueda = [];
-    this.catalogo.buscarExternos({ q, niveles: [...a.niveles], hechoId: this.hechoActivoId ?? undefined }).subscribe({
+    this.catalogo.buscarExternos({ q, niveles: [...a.niveles], territorio: this.selectedRegion ?? undefined, hechoId: this.hechoActivoId ?? undefined }).subscribe({
       next: r => {
         a.buscando = false;
         a.buscado = true;
@@ -572,6 +633,7 @@ export class RadarVigilanciaComponent implements OnInit {
     if (!a) { return; }
     const m = this.getMaterial(hechoId);
     const candidatas = [
+      ...a.fuentes,
       ...(m?.referenciasPlan ?? []).filter(r => a.planIds.includes(r.id) && r.tipo !== 'Referencia')
         .map(r => ({ nombre: r.descripcion, nivel: r.nivel })),
       ...a.resultados.filter(r => a.externosIds.includes(r.id))
@@ -597,8 +659,37 @@ export class RadarVigilanciaComponent implements OnInit {
 
   get puedeConfigurar(): boolean {
     const a = this.asistente;
-    return !!a && a.fuentes.length > 0 && !!a.informacionRequerida.trim() && !!a.acceso.trim()
+    return !!a && !!a.fuente.trim() && a.niveles.length > 0 && !!a.informacionRequerida.trim() && !!a.acceso.trim()
       && !!a.ecuacion.trim() && !!a.frecuencia.trim() && !!a.pertinencia.trim();
+  }
+  guardandoPerfilSimple = false;
+  captarSeleccion(): void {
+    const a = this.asistente;
+    if (!a || !this.hechoActivoId || this.guardandoPerfilSimple) { return; }
+    if (a.fuente.trim() && a.fuente !== 'POR_DEFINIR' && !a.fuentes.some(f => f.nombre === a.fuente.trim())) {
+      a.fuentes.unshift({ nombre: a.fuente.trim(), nivel: a.niveles[0] || 'OFICIAL', principal: !a.fuentes.length });
+    }
+    a.ecuacion = a.ecuacion.trim() || a.terminos.trim() || this.hechoActivo?.descripcion || '';
+    a.acceso = a.acceso.trim() || 'Consulta de fuentes configuradas';
+    a.frecuencia = a.frecuencia.trim() || 'POR_DEFINIR';
+    a.pertinencia = a.pertinencia.trim() || 'Relación con el hecho precursor; pendiente de valoración técnica';
+    this.configurarEnOnp();
+  }
+  registrarResultado(r: ResultadoExterno): void {
+    this.abrirModalEvidencia();
+    this.nuevaEvidencia.trazabilidad = r.trazabilidad;
+    this.nuevaEvidencia.fuente = r.fuente;
+    this.nuevaEvidencia.nivelFuente = r.nivel;
+    this.nuevaEvidencia.enlace = r.url || '';
+    this.nuevaEvidencia.periodoReferencia = r.tipoFecha === 'DETECCION' ? '' : (r.fecha || '');
+    this.nuevaEvidencia.hallazgo = r.titulo + (r.fragmento ? '\n' + r.fragmento : '');
+    this.nuevaEvidencia.origen = r.nivel === 'OFICIAL' ? 'OFICIAL' : r.nivel === 'CIENTIFICA' ? 'CIENTIFICA' : 'ABIERTA';
+  }
+  registrarInterno(titulo: string, detalle: string): void {
+    this.abrirModalEvidencia();
+    this.nuevaEvidencia.fuente = 'ONP (datos de prueba)';
+    this.nuevaEvidencia.hallazgo = titulo + '\n' + detalle;
+    this.nuevaEvidencia.origen = 'MANUAL';
   }
   configurarEnOnp(): void {
     const a = this.asistente;
@@ -607,6 +698,7 @@ export class RadarVigilanciaComponent implements OnInit {
     if (!a || !cap || !hechoId || !this.puedeConfigurar) { return; }
     const perfil: PerfilBusqueda = {
       hechoId,
+      indicador: a.indicador.trim() || "POR_DEFINIR", lineaBase: a.lineaBase.trim() || "POR_DEFINIR", umbral: a.umbral.trim() || "POR_DEFINIR", fuente: a.fuente.trim() || "POR_DEFINIR",
       modalidad: a.modalidad,
       informacionRequerida: a.informacionRequerida.trim(),
       planIds: [...a.planIds], onpIds: [...a.onpIds], externosIds: [...a.externosIds],
@@ -621,13 +713,16 @@ export class RadarVigilanciaComponent implements OnInit {
     };
     const externos = a.resultados.filter(r => a.externosIds.includes(r.id));
     a.errorGuardado = '';
+    this.guardandoPerfilSimple = true;
     this.catalogo.guardarPerfil(this.selectedRegion ?? '', perfil, externos).subscribe({
       next: guardado => {
+        this.guardandoPerfilSimple = false;
         cap.perfiles = [...cap.perfiles.filter(p => p.hechoId !== hechoId), guardado];
+        this.actualizarHechosVigilados();
         this.incorporarExternos(cap, hechoId, externos);
-        this.asistente = null;
+        if (this.asistente === a) { if (this.pasoCaptacion === 5) this.pestanaPaso2 = 'EVIDENCIA'; else a.errorGuardado = ''; }
       },
-      error: (err: Error) => { a.errorGuardado = err.message; }
+      error: (err: Error) => { this.guardandoPerfilSimple = false; a.errorGuardado = err.message; }
     });
   }
 
@@ -648,7 +743,7 @@ export class RadarVigilanciaComponent implements OnInit {
   }
 
   contarIndependientes(hechoId: string): number {
-    return this.getEvidencias(hechoId).filter(e => e.origen === 'PRIMARIA').length;
+    return this.getEvidencias(hechoId).filter(e => e.origen === 'OFICIAL').length;
   }
 
   private evidenciaVacia() {
@@ -658,14 +753,43 @@ export class RadarVigilanciaComponent implements OnInit {
       valorIndicador: '',
       fuente: '',
       nivelFuente: 'OFICIAL' as NivelFuente,
-      origen: 'PRIMARIA' as OrigenEvidencia,
+      origen: 'MANUAL' as OrigenEvidencia,
+      confianza: 'POR_DEFINIR' as 'ALTA' | 'MEDIA' | 'BAJA' | 'POR_DEFINIR',
       enlace: '',
       mecanismo: 'MANUAL' as MecanismoCaptacion,
-      direccion: 'INCIERTA' as DireccionSenal
+      direccion: 'INCIERTA' as DireccionSenal,
+      trazabilidad: undefined as ResultadoExterno['trazabilidad']
     };
   }
 
+  evidenciaEnEdicion: EvidenciaCaptada | null = null;
+  operandoEvidencia = false;
+  editarEvidencia(e: EvidenciaCaptada): void {
+    if (this.operandoEvidencia) return;
+    this.evidenciaEnEdicion = e;
+    this.nuevaEvidencia = {...this.evidenciaVacia(), ...e, valorIndicador: e.valorIndicador ?? '', confianza: e.confianza ?? 'POR_DEFINIR'};
+    this.errorEvidencia = '';
+    this.mostrarModalEvidencia = true;
+  }
+  eliminarEvidencia(e: EvidenciaCaptada): void {
+    const cap = this.captacion, region = this.selectedRegion;
+    if (!cap || !region || this.operandoEvidencia || !window.confirm('¿Eliminar esta evidencia? La valoración deberá revisarse.')) return;
+    this.operandoEvidencia = true;
+    this.catalogo.eliminarEvidencia(region, e.id).subscribe({
+      next: () => {
+        this.operandoEvidencia = false;
+        cap.evidencias = cap.evidencias.filter(x => x.id !== e.id);
+        if (this.captacion !== cap) return;
+        const v = this.getValoracion(e.hechoId);
+        v.evidenciaIds = v.evidenciaIds.filter(i => i !== e.id);
+        v.desactualizada = true;
+        if (this.valoracionesGuardadas[e.hechoId]) this.valoracionesGuardadas[e.hechoId].desactualizada = true;
+        this.invalidarAlerta();
+      }, error: (err: Error) => { this.operandoEvidencia = false; window.alert(err.message); }
+    });
+  }
   abrirModalEvidencia(): void {
+    this.evidenciaEnEdicion = null;
     this.nuevaEvidencia = this.evidenciaVacia();
     const perfil = this.hechoActivo ? this.getPerfil(this.hechoActivo.id) : undefined;
     const principal = perfil?.fuentes.find(f => f.principal);
@@ -683,35 +807,41 @@ export class RadarVigilanciaComponent implements OnInit {
     const hecho = this.hechoActivo;
     const cap = this.captacion;
     const e = this.nuevaEvidencia;
-    if (!hecho || !cap) { return; }
+    if ((!hecho && !this.evidenciaEnEdicion) || !cap || this.operandoEvidencia) { return; }
     if (!e.periodoReferencia.trim() || !e.hallazgo.trim() || !e.fuente.trim()) {
       this.errorEvidencia = 'Completa el periodo, el hallazgo y la fuente.';
       return;
     }
     const registro: EvidenciaCaptada = {
-      id: 'ev-' + Date.now(),
-      hechoId: hecho.id,
-      fechaCaptacion: new Date().toISOString().slice(0, 10),
+      id: this.evidenciaEnEdicion?.id ?? ('ev-' + Date.now()),
+      hechoId: this.evidenciaEnEdicion?.hechoId ?? hecho!.id,
+      fechaCaptacion: this.evidenciaEnEdicion?.fechaCaptacion ?? new Date().toISOString().slice(0, 10),
       periodoReferencia: e.periodoReferencia.trim(),
       hallazgo: e.hallazgo.trim(),
       valorIndicador: e.valorIndicador.trim() || undefined,
       fuente: e.fuente.trim(),
       nivelFuente: e.nivelFuente,
       origen: e.origen,
+      confianza: e.confianza,
       enlace: e.enlace.trim(),
       mecanismo: e.mecanismo,
-      direccion: e.direccion
+      direccion: e.direccion,
+      ...(e.trazabilidad !== undefined ? { trazabilidad: e.trazabilidad } : {})
     };
-    this.catalogo.guardarEvidencia(this.selectedRegion ?? '', registro).subscribe({
+    const editando = !!this.evidenciaEnEdicion;
+    this.operandoEvidencia = true;
+    (editando ? this.catalogo.editarEvidencia(this.selectedRegion ?? '', registro) : this.catalogo.guardarEvidencia(this.selectedRegion ?? '', registro)).subscribe({
       next: guardada => {
-        cap.evidencias = [...cap.evidencias, guardada];
-        if (this.valoraciones[hecho.id]) { this.valoraciones[hecho.id].desactualizada = true; }
-        if (this.valoracionesGuardadas[hecho.id]) { this.valoracionesGuardadas[hecho.id].desactualizada = true; }
+        this.operandoEvidencia = false;
+        cap.evidencias = editando ? cap.evidencias.map(x => x.id === guardada.id ? guardada : x) : [...cap.evidencias, guardada];
+        if (this.captacion !== cap) return;
+        if (this.valoraciones[registro.hechoId]) { this.valoraciones[registro.hechoId].desactualizada = true; }
+        if (this.valoracionesGuardadas[registro.hechoId]) { this.valoracionesGuardadas[registro.hechoId].desactualizada = true; }
         this.invalidarAlerta();
         this.cerrarModalEvidencia();
         this.pestanaPaso2 = 'EVIDENCIA';
       },
-      error: (err: Error) => { this.errorEvidencia = 'No se pudo guardar la evidencia. ' + err.message; }
+      error: (err: Error) => { this.operandoEvidencia = false; this.errorEvidencia = 'No se pudo guardar la evidencia. ' + err.message; }
     });
   }
 
@@ -863,7 +993,9 @@ export class RadarVigilanciaComponent implements OnInit {
     if (v.criticidad === 'Por definir') faltan.push('criticidad');
     if (!v.actualizacion.trim()) faltan.push('corte');
     if (!v.justificacion.trim()) faltan.push('justificación técnica');
-    if (!this.getEvidencias(id).some(e => v.evidenciaIds.includes(e.id))) faltan.push('evidencia seleccionada');
+    const seleccion = this.getEvidencias(id).filter(e => v.evidenciaIds.includes(e.id));
+    if (!seleccion.length) faltan.push('evidencia seleccionada');
+    else if (!seleccion.some(e => e.confianza && e.confianza !== 'POR_DEFINIR')) faltan.push('definir la confianza de al menos una evidencia seleccionada (editar evidencia)');
     if (v.ruptura && v.estado !== 'ROJO') faltan.push('estado rojo para ruptura confirmada');
     return faltan;
   }
@@ -875,11 +1007,11 @@ export class RadarVigilanciaComponent implements OnInit {
   get totalValorados(): number { return this.hechosVigilados.filter(h => this.valoracionCompleta(h.id)).length; }
   get totalActivados(): number { return this.hechosVigilados.filter(h => ['AMARILLO', 'NARANJA', 'ROJO'].includes(this.estadoHecho(h.id))).length; }
   get tasaActivacion(): number | null {
-    return this.hechosVigilados.length > 0 && this.totalValorados === this.hechosVigilados.length ? this.totalActivados / this.hechosVigilados.length : null;
+    return this.hechosVigilados.length > 0 ? this.totalActivados / this.hechosVigilados.length : null;
   }
   get alertaCritica(): boolean { return this.hechosVigilados.some(h => this.valoracionCompleta(h.id) && (this.getValoracion(h.id).ruptura || this.estadoHecho(h.id) === 'ROJO' || (this.getValoracion(h.id).criticidad === 'Crítica' && ['NARANJA', 'AMARILLO'].includes(this.estadoHecho(h.id))))); }
   get etiquetaRevision(): string {
-    return this.alertaCritica ? 'Revisión prioritaria por criticidad o ruptura' : this.tasaActivacion === null ? 'Evaluación parcial' : this.tasaActivacion > 0.5 ? 'Revisión detallada (> 50 %)' : 'Sin superar el criterio operativo';
+    return this.alertaCritica ? 'Revisión prioritaria por criticidad o ruptura' : this.tasaActivacion === null ? 'Evaluación parcial' : 'Umbral de revisión: POR_DEFINIR';
   }
   etiquetaEstado(e: NivelAlerta): string {
     return ({ VERDE: 'Verde', AMARILLO: 'Amarillo', AMBAR: 'Amarillo', NARANJA: 'Naranja', ROJO: 'Rojo', PENDIENTE: 'Pendiente' })[e];
@@ -901,12 +1033,12 @@ export class RadarVigilanciaComponent implements OnInit {
     if (!b.interpretacion.trim()) faltan.push('interpretación');
     if (!b.accion) faltan.push('acción');
     if (faltan.length) { this.errorAnalisis = 'Falta: ' + faltan.join(', ') + '.'; return; }
-    if (this.tasaActivacion === null) b.situacion = 'En vigilancia – evaluación parcial';
+    if (this.totalValorados !== this.hechosVigilados.length) b.situacion = 'En vigilancia – evaluación parcial';
     if (this.hechosVigilados.some(h => !this.valoracionSinCambios(h.id))) {
       this.errorAnalisis = 'Guarda las valoraciones modificadas antes de comunicar la alerta.'; return;
     }
     this.guardandoAlerta = true;
-    this.catalogo.guardarAlerta(this.selectedRegion ?? '', ficha.id, { ...b, id: '', fecha: '' }, emitir).subscribe({
+    this.catalogo.guardarAlerta(this.selectedRegion ?? '', ficha.id, { ...b, id: '', fecha: '', hechoIds: [...this.idsVigilados] }, emitir).subscribe({
       next: guardada => {
         this.guardandoAlerta = false;
         if (this.fichaVigilada === ficha) { this.resultado = guardada; if (emitir) this.alerta = guardada; }
@@ -932,7 +1064,56 @@ export class RadarVigilanciaComponent implements OnInit {
       };
     });
   }
-  ngOnInit(): void { }
+  retro = {decision: '', ajuste: 'SIN_AJUSTE', detalle: ''};
+  mensajeRetro = '';
+  importandoRetro = false;
+  retroExcel: { referencia: string; campos: Record<string, string>; nombre: string } | null = null;
+  readonly camposRetro = ['B5','B6','D6','B7','D7','B14','B15','B16','B17','B18','B19','B20','B21','B33','B34','B35','B36','B37','B38','B39','B40','B41','B42','B43','B47','B48','B49','B50','B51','B52','B53','B54','B57','D57','B58','D58','B59','D59'];
+  async cargarRetroExcel(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const archivo = input.files?.[0]; input.value = '';
+    const f = this.fichaVigilada, al = this.alerta ?? this.resultado, territorio = this.selectedRegion;
+    if (!archivo || !f || !al || !territorio || this.importandoRetro) return;
+    this.retroExcel = null; this.mensajeRetro = ''; this.importandoRetro = true;
+    try {
+      if (!archivo.name.toLowerCase().endsWith('.xlsx') || archivo.size > 5 * 1024 * 1024) throw new Error('Seleccione un Excel .xlsx de hasta 5 MB.');
+      const libro = new ExcelJS.Workbook(); await libro.xlsx.load(await archivo.arrayBuffer());
+      const h = libro.getWorksheet('Fase4_Entidad'), r = libro.getWorksheet('Resultados_CEPLAN');
+      if (!h || !r || h.getCell('B8').text !== f.id || h.getCell('D8').text !== al.id || r.getCell('B6').text !== territorio) throw new Error('El formato no corresponde al escenario, territorio y resultado actuales.');
+      const campos: Record<string, string> = {};
+      for (const c of this.camposRetro) {
+        const celda = h.getCell(c);
+        if (celda.formula) throw new Error('No se admiten fórmulas en los campos de respuesta: ' + c);
+        campos[c] = celda.value instanceof Date ? celda.value.toISOString().slice(0,10) : celda.text.trim();
+      }
+      const obligatorios = ['B5','B6','D6','B7','D7','B14','B15','B16','B17','B19','B20','B21','B33','B34','B35','B36','B37','B38','B40','B41','B47','B48','B54'];
+      const faltan = obligatorios.filter(c => !campos[c]);
+      if (faltan.length) throw new Error('Complete las celdas: ' + faltan.join(', '));
+      if (this.fichaVigilada !== f || (this.alerta ?? this.resultado) !== al || this.selectedRegion !== territorio) throw new Error('Cambió el contexto de vigilancia.');
+      this.retroExcel = { referencia: al.id, campos, nombre: archivo.name };
+      this.retro = { decision: campos['B34'], ajuste: 'SIN_AJUSTE', detalle: campos['B48'] };
+      this.mensajeRetro = 'Excel leído. Revise la decisión y seleccione el ajuste antes de guardar.';
+    } catch (e) { this.mensajeRetro = e instanceof Error ? e.message : 'No se pudo leer el Excel.'; }
+    finally { this.importandoRetro = false; }
+  }
+
+  guardarRetro(): void {
+    if (!this.selectedRegion || !this.fichaVigilada) return;
+    const al = this.alerta ?? this.resultado;
+    if (this.retroExcel && this.retroExcel.referencia !== al?.id) { this.mensajeRetro = 'El Excel corresponde a otro resultado.'; return; }
+    this.catalogo.guardarRetroalimentacion(this.selectedRegion, this.fichaVigilada.id, { ...this.retro, referencia: al?.id, excel: this.retroExcel ?? undefined }).subscribe({
+      next: () => { this.retroExcel = null; this.mensajeRetro = 'Retroalimentación registrada'; if (this.retro.ajuste === 'RETORNO_FASE_1') this.pasoActivo = 0; },
+      error: (e) => this.mensajeRetro = e.error?.detail || 'No se pudo guardar la retroalimentación'
+    });
+  }
+  fases: { numero: number; nombre: string; pasos: { nombre: string }[] }[] = [];
+  tituloFase(n: number): string {
+    const f = this.fases.find(x => x.numero === n);
+    return f ? `Fase ${n}: ${f.nombre}` : `Fase ${n}`;
+  }
+  ngOnInit(): void {
+    this.catalogo.obtenerProceso().subscribe({ next: r => this.fases = r.fases, error: () => { this.errorServicio = "No se pudo cargar la metodología del ONP"; } });
+  }
   getPosicionX(item: ElementoFuturo): number { return 50 + item.distanciaCentro / 100 * 44 * Math.cos(item.anguloGrados * Math.PI / 180); }
   getPosicionY(item: ElementoFuturo): number { return 50 + item.distanciaCentro / 100 * 44 * Math.sin(item.anguloGrados * Math.PI / 180); }
   getClaseAlerta(alerta: NivelAlerta): string {
@@ -1038,7 +1219,7 @@ export class RadarVigilanciaComponent implements OnInit {
       // Matriz de resumen limitada al diseño actual (4 HP); detalle ampliable más abajo.
       set('B56', hs.length); set('B57', this.totalActivados); set('E56', 'Total de hechos del escenario seleccionado.'); set('E57', 'Amarillo, naranja o rojo; excluye pendientes.');
       if (this.tasaActivacion === null) { set('B58', 'No calculable'); set('B61', 'Evaluación parcial'); }
-      else { hoja.getCell('B58').value = { formula: 'IF(B56=0,0,B57/B56)', result: this.tasaActivacion }; hoja.getCell('B58').numFmt = '0.0%'; hoja.getCell('B61').value = { formula: 'IF(B58>0.5,"Sí","No")', result: this.tasaActivacion > 0.5 ? 'Sí' : 'No' }; }
+      else { hoja.getCell('B58').value = { formula: 'IF(B56=0,0,B57/B56)', result: this.tasaActivacion }; hoja.getCell('B58').numFmt = '0.0%'; set('B61', 'POR_DEFINIR'); }
       set('E58', 'Tasa descriptiva; no es probabilidad. Solo se calcula cuando todos los HP están valorados.'); set('B62', alerta.situacion); set('E62', alerta.interpretacion); set('B63', alerta.accion); set('E63', this.etiquetaRevision);
       set('A65', this.alerta ? 'Alerta registrada en el prototipo; difusión institucional pendiente.' : 'Resultados de vigilancia sin alerta emitida.');
       set('A71', (this.alerta ? 'Alerta registrada: ' : 'Resultado sin alerta: ') + this.etiquetaEstado(alerta.nivel) + ' · ' + alerta.fecha + ' · ' + alerta.id);
@@ -1062,7 +1243,7 @@ export class RadarVigilanciaComponent implements OnInit {
         }
       }
       const guia = libro.getWorksheet('Guia');
-      if (guia) { guia.getCell('D16').value = 'Prototipo: la carga de la respuesta requiere integración con el ONP y credenciales institucionales.'; }
+      if (guia) { guia.getCell('D16').value = 'Complete Fase4_Entidad y cargue el mismo archivo en el módulo de vigilancia.'; }
       libro.calcProperties.fullCalcOnLoad = true;
       await this.guardarExcel(libro, 'Formato_retroalimentacion_vigilancia_estrategica_ONP.xlsx');
     } catch { this.errorExcel = 'No se pudo preparar el formato. Comprueba que el Excel original esté en assets/formatos.'; }
