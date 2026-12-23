@@ -948,3 +948,5 @@ button.vig-etapa { cursor: pointer; }
 .evidencia-modal textarea { min-height:60px; }
 .evidencia-modal .campo-completo,.evidencia-modal .modal-body > p { grid-column:1/-1; }
 @media(max-width:540px) { .evidencia-modal .modal-body { grid-template-columns:1fr; } }
+
+.res-verde{background:#e1f3e7;color:#17643a}.res-amarillo{background:#fff1bf;color:#785600}.res-naranja{background:#ffe0c5;color:#934400}.res-rojo{background:#f9d9dc;color:#a12030}.res-pendiente{background:#edf0f3;color:#526171}

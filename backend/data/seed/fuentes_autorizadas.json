@@ -1,0 +1,646 @@
+[
+  {
+    "dominio": "dge.gob.pe",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "salud"
+    ]
+  },
+  {
+    "dominio": "gob.pe/minsa",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "salud"
+    ]
+  },
+  {
+    "dominio": "gob.pe/institucion/minsa",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "salud"
+    ]
+  },
+  {
+    "dominio": "gob.pe/ins",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "salud"
+    ]
+  },
+  {
+    "dominio": "gob.pe/institucion/ins",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "salud"
+    ]
+  },
+  {
+    "dominio": "diresacallao.gob.pe",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "salud"
+    ]
+  },
+  {
+    "dominio": "who.int",
+    "nivel": "OFICIAL_INTERNACIONAL",
+    "activo": true,
+    "temas": [
+      "salud"
+    ]
+  },
+  {
+    "dominio": "paho.org",
+    "nivel": "OFICIAL_INTERNACIONAL",
+    "activo": true,
+    "temas": [
+      "salud"
+    ]
+  },
+  {
+    "dominio": "inei.gob.pe",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "economia",
+      "seguridad",
+      "educacion"
+    ]
+  },
+  {
+    "dominio": "bcrp.gob.pe",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "economia"
+    ]
+  },
+  {
+    "dominio": "mef.gob.pe",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "economia"
+    ]
+  },
+  {
+    "dominio": "imf.org",
+    "nivel": "OFICIAL_INTERNACIONAL",
+    "activo": true,
+    "temas": [
+      "economia"
+    ]
+  },
+  {
+    "dominio": "worldbank.org",
+    "nivel": "OFICIAL_INTERNACIONAL",
+    "activo": true,
+    "temas": [
+      "economia"
+    ]
+  },
+  {
+    "dominio": "cepal.org",
+    "nivel": "OFICIAL_INTERNACIONAL",
+    "activo": true,
+    "temas": [
+      "economia"
+    ]
+  },
+  {
+    "dominio": "gob.pe/minam",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "ambiente"
+    ]
+  },
+  {
+    "dominio": "gob.pe/institucion/minam",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "ambiente"
+    ]
+  },
+  {
+    "dominio": "senamhi.gob.pe",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "ambiente"
+    ]
+  },
+  {
+    "dominio": "gob.pe/ana",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "ambiente"
+    ]
+  },
+  {
+    "dominio": "gob.pe/institucion/ana",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "ambiente"
+    ]
+  },
+  {
+    "dominio": "gob.pe/oefa",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "ambiente"
+    ]
+  },
+  {
+    "dominio": "gob.pe/institucion/oefa",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "ambiente"
+    ]
+  },
+  {
+    "dominio": "unep.org",
+    "nivel": "OFICIAL_INTERNACIONAL",
+    "activo": true,
+    "temas": [
+      "ambiente"
+    ]
+  },
+  {
+    "dominio": "fao.org",
+    "nivel": "OFICIAL_INTERNACIONAL",
+    "activo": true,
+    "temas": [
+      "ambiente"
+    ]
+  },
+  {
+    "dominio": "ipcc.ch",
+    "nivel": "OFICIAL_INTERNACIONAL",
+    "activo": true,
+    "temas": [
+      "ambiente"
+    ]
+  },
+  {
+    "dominio": "gob.pe/mininter",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "seguridad"
+    ]
+  },
+  {
+    "dominio": "gob.pe/institucion/mininter",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "seguridad"
+    ]
+  },
+  {
+    "dominio": "gob.pe/pnp",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "seguridad"
+    ]
+  },
+  {
+    "dominio": "gob.pe/institucion/pnp",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "seguridad"
+    ]
+  },
+  {
+    "dominio": "unodc.org",
+    "nivel": "OFICIAL_INTERNACIONAL",
+    "activo": true,
+    "temas": [
+      "seguridad"
+    ]
+  },
+  {
+    "dominio": "gob.pe/minedu",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "educacion"
+    ]
+  },
+  {
+    "dominio": "gob.pe/institucion/minedu",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "educacion"
+    ]
+  },
+  {
+    "dominio": "escale.minedu.gob.pe",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "educacion"
+    ]
+  },
+  {
+    "dominio": "unesco.org",
+    "nivel": "OFICIAL_INTERNACIONAL",
+    "activo": true,
+    "temas": [
+      "educacion"
+    ]
+  },
+  {
+    "dominio": "unicef.org",
+    "nivel": "OFICIAL_INTERNACIONAL",
+    "activo": true,
+    "temas": [
+      "educacion"
+    ]
+  },
+  {
+    "dominio": "gob.pe/concytec",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "tecnologia"
+    ]
+  },
+  {
+    "dominio": "gob.pe/institucion/concytec",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "tecnologia"
+    ]
+  },
+  {
+    "dominio": "gob.pe/pcm",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "tecnologia",
+      "gobernanza"
+    ]
+  },
+  {
+    "dominio": "gob.pe/institucion/pcm",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "tecnologia",
+      "gobernanza"
+    ]
+  },
+  {
+    "dominio": "osiptel.gob.pe",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "tecnologia"
+    ]
+  },
+  {
+    "dominio": "itu.int",
+    "nivel": "OFICIAL_INTERNACIONAL",
+    "activo": true,
+    "temas": [
+      "tecnologia"
+    ]
+  },
+  {
+    "dominio": "wipo.int",
+    "nivel": "OFICIAL_INTERNACIONAL",
+    "activo": true,
+    "temas": [
+      "tecnologia"
+    ]
+  },
+  {
+    "dominio": "jne.gob.pe",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "gobernanza"
+    ]
+  },
+  {
+    "dominio": "onpe.gob.pe",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "gobernanza"
+    ]
+  },
+  {
+    "dominio": "undp.org",
+    "nivel": "OFICIAL_INTERNACIONAL",
+    "activo": true,
+    "temas": [
+      "gobernanza"
+    ]
+  },
+  {
+    "dominio": "idea.int",
+    "nivel": "OFICIAL_INTERNACIONAL",
+    "activo": true,
+    "temas": [
+      "gobernanza"
+    ]
+  },
+  {
+    "dominio": "gob.pe/indeci",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "riesgos"
+    ]
+  },
+  {
+    "dominio": "gob.pe/institucion/indeci",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "riesgos"
+    ]
+  },
+  {
+    "dominio": "gob.pe/cenepred",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "riesgos"
+    ]
+  },
+  {
+    "dominio": "gob.pe/institucion/cenepred",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "riesgos"
+    ]
+  },
+  {
+    "dominio": "gob.pe/igp",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "riesgos"
+    ]
+  },
+  {
+    "dominio": "gob.pe/institucion/igp",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "riesgos"
+    ]
+  },
+  {
+    "dominio": "undrr.org",
+    "nivel": "OFICIAL_INTERNACIONAL",
+    "activo": true,
+    "temas": [
+      "riesgos"
+    ]
+  },
+  {
+    "dominio": "wmo.int",
+    "nivel": "OFICIAL_INTERNACIONAL",
+    "activo": true,
+    "temas": [
+      "riesgos"
+    ]
+  },
+  {
+    "dominio": "un.org",
+    "nivel": "OFICIAL_INTERNACIONAL",
+    "activo": true,
+    "temas": [
+      "general"
+    ]
+  },
+  {
+    "dominio": "oecd.org",
+    "nivel": "OFICIAL_INTERNACIONAL",
+    "activo": true,
+    "temas": [
+      "general"
+    ]
+  },
+  {
+    "dominio": "doi.org",
+    "nivel": "CIENTIFICA",
+    "activo": true,
+    "temas": [
+      "general"
+    ]
+  },
+  {
+    "dominio": "pubmed.ncbi.nlm.nih.gov",
+    "nivel": "CIENTIFICA",
+    "activo": true,
+    "temas": [
+      "general"
+    ]
+  },
+  {
+    "dominio": "europepmc.org",
+    "nivel": "CIENTIFICA",
+    "activo": true,
+    "temas": [
+      "general"
+    ]
+  },
+  {
+    "dominio": "scielo.org",
+    "nivel": "CIENTIFICA",
+    "activo": true,
+    "temas": [
+      "general"
+    ]
+  },
+  {
+    "dominio": "scielo.org.pe",
+    "nivel": "CIENTIFICA",
+    "activo": true,
+    "temas": [
+      "general"
+    ]
+  },
+  {
+    "dominio": "iep.org.pe",
+    "nivel": "SENAL_TEMPRANA",
+    "activo": true,
+    "temas": [
+      "general"
+    ]
+  },
+  {
+    "dominio": "grade.org.pe",
+    "nivel": "SENAL_TEMPRANA",
+    "activo": true,
+    "temas": [
+      "general"
+    ]
+  },
+  {
+    "dominio": "ipe.org.pe",
+    "nivel": "SENAL_TEMPRANA",
+    "activo": true,
+    "temas": [
+      "general"
+    ]
+  },
+  {
+    "dominio": "up.edu.pe",
+    "nivel": "SENAL_TEMPRANA",
+    "activo": true,
+    "temas": [
+      "general"
+    ]
+  },
+  {
+    "dominio": "brookings.edu",
+    "nivel": "SENAL_TEMPRANA",
+    "activo": true,
+    "temas": [
+      "general"
+    ]
+  },
+  {
+    "dominio": "gob.pe/ceplan",
+    "nivel": "SENAL_TEMPRANA",
+    "activo": true,
+    "temas": [
+      "general"
+    ]
+  },
+  {
+    "dominio": "gob.pe/institucion/ceplan",
+    "nivel": "SENAL_TEMPRANA",
+    "activo": true,
+    "temas": [
+      "general"
+    ]
+  },
+  {
+    "dominio": "andina.pe",
+    "nivel": "ABIERTA",
+    "activo": true,
+    "temas": [
+      "general"
+    ]
+  },
+  {
+    "dominio": "bbc.com",
+    "nivel": "ABIERTA",
+    "activo": true,
+    "temas": [
+      "general"
+    ]
+  },
+  {
+    "dominio": "bbc.co.uk",
+    "nivel": "ABIERTA",
+    "activo": true,
+    "temas": [
+      "general"
+    ]
+  },
+  {
+    "dominio": "elcomercio.pe",
+    "nivel": "ABIERTA",
+    "activo": true,
+    "temas": [
+      "general"
+    ]
+  },
+  {
+    "dominio": "gestion.pe",
+    "nivel": "ABIERTA",
+    "activo": true,
+    "temas": [
+      "general"
+    ]
+  },
+  {
+    "dominio": "reuters.com",
+    "nivel": "ABIERTA",
+    "activo": true,
+    "temas": [
+      "general"
+    ]
+  },
+  {
+    "dominio": "cdc.minsa.gob.pe",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "salud"
+    ]
+  },
+  {
+    "dominio": "ins.gob.pe",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "salud"
+    ]
+  },
+  {
+    "dominio": "minsa.gob.pe",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "salud"
+    ]
+  },
+  {
+    "dominio": "cenepred.gob.pe",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "ambiente"
+    ]
+  },
+  {
+    "dominio": "gob.pe",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "general"
+    ]
+  },
+  {
+    "dominio": "gob.pe/regioncallao",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "salud"
+    ]
+  },
+  {
+    "dominio": "gob.pe/institucion/regioncallao",
+    "nivel": "OFICIAL",
+    "activo": true,
+    "temas": [
+      "salud"
+    ]
+  }
+]

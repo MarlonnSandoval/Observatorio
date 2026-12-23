@@ -44,9 +44,13 @@ async def buscar(
             from services.relevancia import contexto_hecho
             diseno = store.leer(territorio, "diseno") or {}
             ctx = contexto_hecho({**diseno, "territorio": territorio}, store.leer(territorio, "captacion") or {}, hecho_id)
-        return await servicio.ejecutar_busqueda(
+        resultado = await servicio.ejecutar_busqueda(
             q, niveles, limite_por_fuente, desde, hasta, hecho_id, incluir_fecha_deteccion, ctx, estricto_fecha
         )
+        # Registro independiente de la captacion: candidatos, no evidencias aprobadas.
+        from services.registro_consultas import guardar
+        guardar(resultado, territorio, hecho_id)
+        return resultado
     except ValueError as exc:
         raise HTTPException(400, str(exc))
 
@@ -76,3 +80,16 @@ def buscar_onp(territorio: str, hecho_id: str, store: JsonStore = Depends(get_st
 async def diagnostico_fuentes():
     from services.diagnostico_fuentes import diagnosticar
     return await diagnosticar()
+
+@router.get('/evidencias/fuentes')
+def fuentes_registradas():
+    from services.evidencias import catalogo
+    return catalogo()
+
+@router.get('/evidencias/consultas/{consulta_id}')
+def consulta_registrada(consulta_id: str):
+    from services.registro_consultas import leer
+    resultado = leer(consulta_id)
+    if resultado is None:
+        raise HTTPException(404, 'Consulta no encontrada')
+    return resultado

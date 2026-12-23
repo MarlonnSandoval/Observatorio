@@ -16,6 +16,7 @@ import unicodedata
 from functools import partial
 from typing import Callable, List, Optional
 from contextvars import ContextVar
+from uuid import uuid4
 
 import feedparser
 import httpx
@@ -342,7 +343,10 @@ async def buscar_searxng(
 
     filtro = " OR ".join(f"site:{s}" for s in sitios)
     params = {"q": f"{_operadores(q)} ({filtro})", "format": "json", "language": "es"}
-    data = await _get_json(client, SEARXNG_URL, params)
+    try:
+        data = await _get_json(client, SEARXNG_URL, params)
+    except (httpx.HTTPError, RuntimeError):
+        return await _fallback_ddg_html(client, q, limit, sitios=sitios, nivel=nivel)
 
     resultados = []
     for it in data.get("results", []):
@@ -419,7 +423,8 @@ async def buscar_rss(
 # NIVEL: CIENTIFICA  (Crossref, OpenAlex, SciELO, ALICIA-Concytec)
 # ---------------------------------------------------------------------------
 async def buscar_crossref(client, q, limit) -> list:
-    params = {"query": q, "rows": limit, "sort": "relevance"}
+    params = {"query": q,
+        "rows": limit, "sort": "relevance"}
     desde, hasta = VENTANA.get()
     filtros = []
     if desde:
@@ -538,7 +543,8 @@ async def buscar_banco_mundial(client, q, limit) -> list:
 
 
 async def buscar_cepal(client, q, limit) -> list:
-    params = {"query": q, "size": limit}
+    params = {"query": q,
+        "size": limit}
     data = await _get_json(client, "https://repositorio.cepal.org/server/api/discover/search/objects", params)
     objetos = (data.get("_embedded", {}).get("searchResult", {})
                .get("_embedded", {}).get("objects", []))
@@ -634,8 +640,7 @@ async def _get_gdelt(client: httpx.AsyncClient, params: dict) -> dict:
             finally:
                 _gdelt_ultimo = time.monotonic()
         if resp.status_code == 429 and intento == 1:
-            LOG.info("GDELT 429; reintentando una vez")
-            continue
+            LOG.info("GDELT 429; pausa y fuentes alternativas")
         if resp.status_code == 429:
             _gdelt_pausa_hasta = time.monotonic() + _GDELT_PAUSA
         resp.raise_for_status()
@@ -726,7 +731,9 @@ async def _consulta_controlada(fn, client, q, limite, nombre):
             _aviso(nombre, 'Fuente temporalmente en pausa por límite de solicitudes.')
             return []
         try:
+            inicio = time.monotonic()
             items = await fn(client, q, limite)
+            LOG.info("Fuente %s: %d candidatos en %.2fs", nombre, len(items), time.monotonic()-inicio)
         except httpx.HTTPStatusError as exc:
             if exc.response.status_code == 429:
                 try:
@@ -753,7 +760,10 @@ async def ejecutar_busqueda(
 ) -> dict:
     """Lanza los conectores en paralelo y devuelve candidatos (nunca evidencia validada).
     Lanza ValueError ante parámetros inválidos."""
-    from services.relevancia import construir_consultas, puntuar, pertinente
+    from services.relevancia import construir_consultas, puntuar, pertinente, pertinencia_oficial
+    from services.evidencias import fuentes_tema, evaluar
+    from services.variantes import variantes, SITIOS_SALUD, SITIOS_GENERALES, SITIOS_PRENSA
+    consulta_id = "Q-" + uuid4().hex
     consultas = construir_consultas(ctx) if ctx else []
     q = (q or (ctx.get("ecuacion") if ctx else "") or (consultas[0] if consultas else "")).strip()
     consultas = list(dict.fromkeys([q, *consultas]))[:5]
@@ -779,16 +789,27 @@ async def ejecutar_busqueda(
                 plan = estrategia(ctx, q)
                 consultas = list(dict.fromkeys([plan['territorial'], plan['pais'], plan['global_'], q]))
             for nivel in activos:
-                from services.fuentes_dirigidas import noticias, oms, portal_gob
-                fuentes = [(n,f) for n,f in FUENTES[nivel] if not (isinstance(f, partial) and f.func is buscar_searxng)]
-                if nivel == 'OFICIAL':
+                from services.fuentes_dirigidas import noticias, oms, portal_gob, noticias_oficiales
+                fuentes = list(FUENTES[nivel])
+                if nivel == 'OFICIAL' and ctx:
                     entidades = {'salud':['minsa','ins'], 'economia':['mef','inei'], 'ambiente':['minam','ana'], 'seguridad':['mininter','pnp'], 'educacion':['minedu'], 'tecnologia':['concytec','pcm'], 'gobernanza':['pcm','jne'], 'riesgos':['indeci','cenepred']}
-                    fuentes = [('Portal '+e, partial(portal_gob, entidad=e)) for e in entidades.get(plan['tema'] if ctx else 'general', ['pcm'])]
+                    fuentes += [('Portal '+e, partial(portal_gob, entidad=e)) for e in entidades.get(plan['tema'] if ctx else 'general', ['pcm'])]
                 elif nivel == 'OFICIAL_INTERNACIONAL' and ctx:
-                    fuentes = [('OMS RSS', oms)] if plan['tema']=='salud' else [('Banco Mundial', buscar_banco_mundial), ('CEPAL', buscar_cepal)] if plan['tema']=='economia' else []
+                    fuentes += [('OMS RSS', oms)] if plan['tema']=='salud' else [('CEPAL', buscar_cepal)] if plan['tema']=='economia' else []
                     if not fuentes: _aviso(nivel, 'Sin conector directo configurado para esta tematica.')
+                if ctx and nivel in ('OFICIAL', 'OFICIAL_INTERNACIONAL'):
+                    sitios = [d for d in fuentes_tema(plan['tema'], nivel)]
+                    if sitios:
+                        for i in range(0, len(sitios), 5):
+                            grupo = sitios[i:i+5]
+                            fuentes.append(('Catalogo dirigido '+str(i//5+1), partial(buscar_searxng, sitios=grupo, nivel=nivel, etiqueta='Catalogo')))
+                        fuentes.append(('Indice oficial '+plan['tema'], partial(noticias_oficiales, sitios=sitios, nivel=nivel)))
                 elif nivel == 'ABIERTA':
                     fuentes.append(('Google News RSS', noticias))
+                    fuentes.append(('Google News prensa', partial(noticias, sitios=SITIOS_PRENSA)))
+                elif nivel == 'SENALES_TEMPRANAS':
+                    sitios = SITIOS_SALUD if ctx and plan['tema']=='salud' else SITIOS_GENERALES
+                    fuentes.append(('Google News exploracion temprana', partial(noticias, sitios=sitios, nivel=nivel, idioma='en')))
                 if ctx and nivel == 'CIENTIFICA':
                     fuentes = [(n,f) for n,f in fuentes if (n != 'Europe PMC' or plan['tema']=='salud') and (n != 'OpenAlex' or OPENALEX_API_KEY)]
                 for nombre, fn in fuentes:
@@ -796,6 +817,12 @@ async def ejecutar_busqueda(
                         seleccion = ([plan['pais']] if nivel == 'OFICIAL' else [plan['global_']] if nivel == 'OFICIAL_INTERNACIONAL' else [plan['global_'] if nivel == 'CIENTIFICA' else plan['territorial'] if nivel == 'ABIERTA' else q])
                     else:
                         seleccion = [q]
+                    if nombre.startswith('Google News'):
+                        seleccion = variantes(q, ctx, plan if ctx else {})
+                    if ctx and nombre.startswith('Catalogo dirigido'):
+                        seleccion = list(dict.fromkeys([q, plan['pais'] if nivel == 'OFICIAL' else plan['global_']]))
+                    if ctx and nombre.startswith('Indice oficial'):
+                        seleccion = list(dict.fromkeys([plan['territorial'], plan['pais'], q] if nivel == 'OFICIAL' else [plan['global_'], plan['pais'], q]))
                     for consulta in dict.fromkeys(seleccion):
                         texto = consulta
                         if nombre in ('Crossref', 'Banco Mundial', 'OpenAlex'):
@@ -812,42 +839,74 @@ async def ejecutar_busqueda(
     vistos_doi, vistos_url = set(), set()
     sin_fecha = 0
     descartados = 0
+    diagnostico = {}
     for nombre, res, consulta_real in zip(nombres, respuestas, consultas_tarea):
         if isinstance(res, Exception):
             # No exponer URLs de solicitudes con claves de API.
             status = res.response.status_code if isinstance(res, httpx.HTTPStatusError) else None
             LOG.warning("Fallo en %s (%s, HTTP %s)", nombre, type(res).__name__, status)
+            if isinstance(res, NameError):
+                LOG.error("Error de codigo en %s: %s", nombre, res)
             errores.append({"fuente": nombre, "error": type(res).__name__, "http": status})
             continue
         conteo[nombre] = conteo.get(nombre, 0) + len(res)
+        d = diagnostico.setdefault(nombre, dict(recuperados=0, sin_enlace=0, fecha=0, pertinencia=0, procedencia=0, duplicados=0, presentados=0))
+        d["recuperados"] += len(res)
         for it in res:
             if not it["url"] or it["titulo"] == "Sin título":
                 descartados += 1
+                d["sin_enlace"] += 1
                 continue
             it = dict(it)
             desconocida = not it.get("fecha") or len(it["fecha"]) != 10
-            if ctx and desconocida and not estricto_fecha:
+            if desconocida and not estricto_fecha:
                 it["tipo_fecha"] = "DESCONOCIDA"
             elif not _en_ventana(it, desde, hasta, incluir_fecha_deteccion):
                 sin_fecha += 1
+                d["fecha"] += 1
                 continue
-            if ctx and not pertinente(it, ctx):
+            oficial = it.get("nivel_detalle") in ("OFICIAL", "OFICIAL_INTERNACIONAL")
+            if ctx and oficial:
+                it["pertinencia"] = pertinencia_oficial(it, ctx)
+            if ctx and (it.get("pertinencia") == "BAJA" if oficial else not pertinente(it, ctx)):
                 descartados += 1
+                d["pertinencia"] += 1
+                if oficial: LOG.debug("Descarte oficial por pertinencia: %r", it["titulo"][:180])
                 continue
+            estado_fuente, dominio = evaluar(it)
+            if estado_fuente in ('FUENTE_INACTIVA', 'FUENTE_NO_AUTORIZADA'):
+                descartados += 1
+                d["procedencia"] += 1
+                if oficial: LOG.debug("Descarte oficial por procedencia: %r", it["titulo"][:180])
+                continue
+            it['consulta_id'] = consulta_id
+            it['documento_id'] = 'DOC-' + it['id'].removeprefix('real-')
+            it['estado_fuente'] = estado_fuente
+            it['dominio_registrado'] = dominio
             it["consulta_utilizada"] = consulta_real
             doi, url = it["doi"], it["url"]
-            if (doi and doi in vistos_doi) or url in vistos_url:
+            if (doi and (it["nivel"], doi) in vistos_doi) or (it["nivel"], url) in vistos_url:
+                d["duplicados"] += 1
                 continue
             if doi:
-                vistos_doi.add(doi)
-            vistos_url.add(url)
+                vistos_doi.add((it["nivel"], doi))
+            vistos_url.add((it["nivel"], url))
             it["hecho_id"] = hecho_id
             it["conector"] = nombre
             if ctx:
                 it["puntaje"], it["motivos"] = puntuar(it, ctx)
+                if oficial:
+                    it["motivos"].append("Pertinencia oficial: " + it["pertinencia"])
+                    if it.get("enlace_intermediario"):
+                        it["motivos"].append("Enlace intermediario: verificar documento original antes de validar")
                 it["ya_incorporado"] = any(it["id"] == x.get("id") or it["url"] == x.get("url") for x in ctx.get("incorporados", []))
                 it["dirigido"] = "Portal " in nombre or "OMS RSS" in nombre
             items.append(it)
+            d["presentados"] += 1
+    for nombre, d in diagnostico.items():
+        detalle = ", ".join(f"{k}: {v}" for k,v in d.items())
+        LOG.info("Filtro %s: %s", nombre, detalle)
+        avisos.append({"fuente": nombre, "aviso": detalle})
     if desde or hasta:
         avisos.append({"fuente": "Filtro temporal", "aviso": f"{sin_fecha} resultados fuera del intervalo o sin fecha de publicación exacta; GDELT informa detección, no publicación; su inclusión temporal es opcional."})
     avisos.append({"fuente": "Alcance", "aviso": "La sintaxis booleana depende de cada buscador. RSS aplica AND/OR/NOT; otras fuentes recuperan candidatos según su motor. Los resultados no son evidencia validada."})
@@ -860,14 +919,16 @@ async def ejecutar_busqueda(
             avisos_unicos.append(av)
     if ctx:
         items.sort(key=lambda i: (i["puntaje"], i.get("fecha") or ""), reverse=True)
-        avisos_unicos.append({"fuente":"Fuentes dirigidas", "aviso":"Portales y RSS candidatos consultados directamente; su disponibilidad y pertinencia deben verificarse. Google News se clasifica como fuente abierta."})
+        avisos_unicos.append({"fuente":"Fuentes dirigidas", "aviso":"Portales y RSS candidatos consultados directamente; su disponibilidad y pertinencia deben verificarse. Google News aporta candidatos abiertos o de exploracion temprana segun la consulta; no confirma una señal."})
         if any(i["tipo_fecha"] == "DESCONOCIDA" for i in items):
             avisos_unicos.append({"fuente":"Filtro temporal", "aviso":"Se conservan candidatos sin fecha exacta."})
     return {
-        "consultas_usadas": consultas, "conectores_usados": list(dict.fromkeys(nombres)), "modalidad": ctx["modalidad"] if ctx else "EXPLORATORIA",
+        "consultas_usadas": list(dict.fromkeys(consultas_tarea)), "conectores_usados": list(dict.fromkeys(nombres)), "modalidad": ctx["modalidad"] if ctx else "EXPLORATORIA",
         "query": q,
+        "consulta_id": consulta_id,
         "total": len(items),
         "conteo_por_fuente": conteo,
+        "diagnostico_filtrado": diagnostico,
         "errores_fuentes": list({(e["fuente"], e["http"], e["error"]): e for e in errores}.values()),
         "avisos": avisos_unicos,
         "descartados_sin_enlace_o_titulo": descartados,

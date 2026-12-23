@@ -55,6 +55,83 @@ interface AsistenteBusqueda {
 })
 export class RadarVigilanciaComponent implements OnInit {
 
+  pdrcModo: 'existente' | 'nuevo' = 'existente';
+  pdrcCarga: 'archivo' | 'enlace' = 'archivo';
+  pdrcUrl = ''; pdrcQuery = ''; pdrcBusy = false; pdrcError = ''; pdrcDoc: any = null; pdrcHits: any[] = [];
+  pdrcRegion = ''; pdrcInstrumento = 'Plan de Desarrollo Regional Concertado (PDRC)'; pdrcHorizonte = '';
+  pdrcVinculado = false; pdrcCargandoTerritorio = false;
+  pdrcAntecedentes: any[] = []; pdrcAntecedentesBusy = false; pdrcAntecedentesError = '';
+  private pdrcSolicitud = 0;
+  private normalizarPdrc(t: string): string {
+    return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(x => x && !['de','del','la','las','el','los'].includes(x)).join(' ');
+  }
+  continuarPdrc(): void {
+    this.vincularPdrc();
+    if (this.pdrcVinculado) this.continuarContexto();
+  }
+  vincularPdrc(): void {
+    if (!this.pdrcDoc || !this.selectedRegion || this.pdrcCargandoTerritorio || this.pdrcVinculado || !this.pdrcInstrumento.trim() || !this.pdrcHorizonte.trim()) return;
+    const doc = this.pdrcDoc;
+    const instrumento = `Plan de Desarrollo Regional Concertado (PDRC) ${this.pdrcHorizonte.trim()}`;
+    this.pdrcInstrumento = instrumento;
+    const horizonte = this.pdrcHorizonte.trim();
+    const diseno = this.diseno ?? {escenarios: {}, hechos: []};
+    const elementos: {elementoId: string; justificacion: string}[] = [];
+    const registros = doc.registros as any[];
+    const categorias: Record<string, CategoriaVig> = {tendencias:'Tendencias', riesgos:'Riesgos', oportunidades:'Oportunidades', escenarios:'Escenarios'};
+    const referencia = (r: any) => `${doc.nombre} · página PDF ${r.pagina} · tabla ${r.tabla}`;
+    const fichaPara = (r: any, i: number): FichaCatalogo => {
+      const categoria = categorias[r.tipo];
+      const titulo = this.normalizarPdrc(r.titulo);
+      const existente = this.fichas.find(f => f.categoria === categoria && (this.normalizarPdrc(f.titulo) === titulo || (this.selectedRegion === 'Callao' && categoria === 'Escenarios' && titulo === 'nueva pandemia' && this.normalizarPdrc(f.titulo) === 'nueva cepa covid 19')));
+      if (existente) return existente;
+      const ficha: FichaCatalogo = {id: `pdrc-${doc.id}-${i}`, categoria, titulo:r.titulo, resumen:referencia(r), url:doc.url || '', periodo:horizonte};
+      this.fichas.push(ficha); return ficha;
+    };
+    registros.forEach((r,i) => {
+      if (!categorias[r.tipo] || r.tipo === 'escenarios') return;
+      const f = fichaPara(r,i);
+      elementos.push({elementoId:f.id, justificacion:`Candidato del PDRC; validar vínculo con el escenario. ${referencia(r)}`});
+    });
+    registros.forEach((r,i) => {
+      if (r.tipo !== 'escenarios') return;
+      const f = fichaPara(r,i);
+      const prev = diseno.escenarios[f.id];
+      const conocidos = prev?.elementos ?? [];
+      diseno.escenarios[f.id] = {instrumento, horizonte, url:doc.url || '', estado:'PROPUESTO', insumos:[{tipo:'Escenario extraído', informacion:`${r.titulo} · ${referencia(r)}`}], elementos:[...conocidos, ...elementos.filter(e => !conocidos.some(c => c.elementoId === e.elementoId))]};
+    });
+    this.diseno = diseno;
+    this.pdrcRegion = this.selectedRegion;
+    this.pdrcVinculado = true;
+    this.instrumentoElegido = instrumento;
+    this.seleccionarFicha(null);
+  }
+  recuperarAntecedentesPdrc(hechoId: string): void {
+    const solicitud = ++this.pdrcSolicitud;
+    this.pdrcAntecedentes = []; this.pdrcAntecedentesError = ''; this.pdrcAntecedentesBusy = false;
+    if (!this.pdrcVinculado || this.pdrcRegion !== this.selectedRegion || !this.pdrcDoc || this.getDisenoEscenario(this.fichaVigilada)?.instrumento !== this.pdrcInstrumento.trim()) return;
+    const h = this.diseno?.hechos.find(x => x.id === hechoId);
+    if (!h) return;
+    this.pdrcAntecedentesBusy = true;
+    this.catalogo.pdrcBuscar(this.pdrcDoc.id, `${h.descripcion} ${h.indicador}`).subscribe({
+      next: r => { if (solicitud !== this.pdrcSolicitud) return; this.pdrcAntecedentes = r.items || []; this.pdrcAntecedentesBusy = false; },
+      error: () => { if (solicitud !== this.pdrcSolicitud) return; this.pdrcAntecedentesError = 'No se pudo consultar el PDRC.'; this.pdrcAntecedentesBusy = false; }
+    });
+  }
+  cargarPdrc(event?: Event) {
+    if (this.pdrcVinculado) return;
+    const file = event ? (event.target as HTMLInputElement).files?.[0] : undefined;
+    if (event && !file) return;
+    this.pdrcBusy = true; this.pdrcError = ''; this.pdrcDoc = null; this.pdrcHits = [];
+    (file ? this.catalogo.pdrcArchivo(file) : this.catalogo.pdrcEnlace(this.pdrcUrl)).subscribe({
+      next: r => { this.pdrcDoc = r; this.pdrcBusy = false; const periodo = String(r.nombre || '').match(/(20\d{2})[-_– ]+(20\d{2})/); if (periodo) this.pdrcHorizonte = `${periodo[1]}-${periodo[2]}`; },
+      error: e => { this.pdrcError = e.error?.detail || 'No se pudo procesar el PDF'; this.pdrcBusy = false; }
+    });
+  }
+  consultarPdrc() {
+    if (!this.pdrcDoc || !this.pdrcQuery.trim()) return;
+    this.catalogo.pdrcBuscar(this.pdrcDoc.id, this.pdrcQuery).subscribe({next: r => this.pdrcHits = r.items, error: e => this.pdrcError = e.error?.detail || 'Error de consulta'});
+  }
   readonly mapViewBox = '0 0 220 320';
   readonly regions: MapRegionPath[] = MAP_REGIONS;
   readonly categorias = CATEGORIAS_VIG;
@@ -69,7 +146,7 @@ export class RadarVigilanciaComponent implements OnInit {
 
   pasoDiseno = 1;
   instrumentoElegido = '';
-  readonly pasosDiseno = ['Seleccionar territorio e instrumento', 'Seleccionar escenario y elementos de futuro prioritarios', 'Identificar y priorizar hechos precursores'];
+  readonly pasosDiseno = ['Recuperar los insumos existentes', 'Reconstruir la secuencia lógica del escenario', 'Identificar hechos precursores observables y potenciales'];
   get instrumentosDisponibles(): string[] {
     return [...new Set(Object.values(this.diseno?.escenarios ?? {}).map(d => d.instrumento).filter(Boolean))];
   }
@@ -97,6 +174,7 @@ export class RadarVigilanciaComponent implements OnInit {
   captacion: CapturaTerritorio | null = null;       // búsqueda y captación (Fase 2)
 
   selectRegion(regionName: string): void {
+    this.pdrcVinculado = false; this.pdrcRegion = ""; this.pdrcSolicitud++; this.pdrcModo = "existente"; this.pdrcDoc = null; this.pdrcHorizonte = ""; this.pdrcError = ""; this.pdrcUrl = "";
     this.pasoDiseno = 1; this.instrumentoElegido = "";
     this.limpiarAnalisis();
     this.pasoActivo = 0;
@@ -108,6 +186,7 @@ export class RadarVigilanciaComponent implements OnInit {
     this.diseno = null;
     this.captacion = null;
     this.valoracionesGuardadas = {};
+    this.pdrcCargandoTerritorio = true;
     forkJoin({
       fichas: this.catalogo.getFichas(regionName),
       diseno: this.catalogo.getDiseno(regionName),
@@ -116,8 +195,11 @@ export class RadarVigilanciaComponent implements OnInit {
     }).subscribe({
       next: ({ fichas, diseno, captacion, valoraciones }) => {
         if (this.selectedRegion !== regionName) { return; }
+        this.pdrcCargandoTerritorio = false;
         this.fichas = fichas;
         this.diseno = diseno;
+        this.pdrcModo = this.instrumentosDisponibles.length ? 'existente' : 'nuevo';
+        if (this.instrumentosDisponibles.length === 1) this.instrumentoElegido = this.instrumentosDisponibles[0];
         this.captacion = captacion;
         this.valoracionesGuardadas = valoraciones;
         this.fichaVigilada = null; this.hechosVigiladosCache = [];
@@ -126,6 +208,7 @@ export class RadarVigilanciaComponent implements OnInit {
       },
       error: () => {
         if (this.selectedRegion !== regionName) { return; }
+        this.pdrcCargandoTerritorio = false;
         this.errorServicio = 'No se pudo cargar el diseño de vigilancia de ' + regionName + '. Verifica que el servicio esté activo.';
       }
     });
@@ -139,6 +222,7 @@ export class RadarVigilanciaComponent implements OnInit {
   }
 
   resetearFiltroGlobal(): void {
+    this.pdrcVinculado = false; this.pdrcRegion = ""; this.pdrcSolicitud++; this.pdrcModo = "existente"; this.pdrcDoc = null; this.pdrcHorizonte = ""; this.pdrcError = ""; this.pdrcUrl = "";
     this.pasoDiseno = 1; this.instrumentoElegido = "";
     this.limpiarAnalisis();
     this.pasoActivo = 0;
@@ -175,6 +259,7 @@ export class RadarVigilanciaComponent implements OnInit {
   elementosPriorizados: string[] = [];
   hechosPriorizados: string[] = [];
   idsVigilados: string[] = [];
+  criterios: Record<string, string> = {};
   prioridades: Record<string, string> = {};
   necesidades: Record<string, string> = {};
   alternarPrioridadElemento(id: string): void {
@@ -183,6 +268,24 @@ export class RadarVigilanciaComponent implements OnInit {
   }
   alternarHechoPrioritario(id: string): void {
     this.hechosPriorizados = this.hechosPriorizados.includes(id) ? this.hechosPriorizados.filter(x => x !== id) : [...this.hechosPriorizados, id];
+  }
+  hpElemento = ''; hpDescripcion = ''; hpNecesidad = ''; hpTipo: TipoHecho = 'POTENCIAL';
+  mostrarTodosElementos = false;
+  agregarHechoManual(): void {
+    if (!this.diseno || !this.elementosPriorizados.includes(this.hpElemento) || !this.hpDescripcion.trim() || !this.hpNecesidad.trim()) return;
+    const id = 'HP-M-' + Date.now().toString(36);
+    this.diseno.hechos.push({id, elementoId:this.hpElemento, tipo:this.hpTipo, descripcion:this.hpDescripcion.trim(), razonamiento:{aspecto:'Por validar', cambio:'Por validar', manifestacion:this.hpDescripcion.trim()}, indicador:this.hpNecesidad.trim(), lineaBase:'POR_DEFINIR', fuente:'POR_DEFINIR', periodicidad:'POR_DEFINIR', tipoUmbral:'EVENTO', umbral:'POR_DEFINIR'});
+    this.criterios[id] = this.hpNecesidad.trim(); this.hechosPriorizados = [...this.hechosPriorizados,id];
+    this.hpDescripcion = ''; this.hpNecesidad = '';
+  }
+  actualizarVinculo(f: FichaCatalogo, id: string, texto: string): void {
+    const e = this.getDisenoEscenario(f)?.elementos.find(x => x.elementoId === id); if (e) e.justificacion = texto;
+  }
+  trackElementoDiseno(index: number, e: { ficha: FichaCatalogo }): string { return e.ficha.id; }
+  elementosVisibles(f: FichaCatalogo) {
+    const todos = this.getElementosEscenario(f);
+    if (!this.pdrcVinculado || this.mostrarTodosElementos) return todos;
+    return todos.filter(e => !e.justificacion.startsWith('Candidato del PDRC') || this.elementosPriorizados.includes(e.ficha.id));
   }
   get candidatos(): HechoPrecursor[] { return this.getHechos(this.fichaActiva).filter(h => this.elementosPriorizados.includes(h.elementoId)); }
   elementoResaltado: string | null = null;
@@ -208,7 +311,8 @@ export class RadarVigilanciaComponent implements OnInit {
 
   seleccionarFicha(ficha: FichaCatalogo | null): void {
     this.fichaActiva = ficha;
-    this.elementosPriorizados = []; this.hechosPriorizados = []; this.prioridades = {}; this.necesidades = {};
+    this.mostrarTodosElementos = false; this.hpElemento = "";
+    this.elementosPriorizados = []; this.hechosPriorizados = []; this.prioridades = {}; this.necesidades = {}; this.criterios = {};
     this.elementoResaltado = null;
     this.hechoRazonamiento = null;
   }
@@ -347,8 +451,8 @@ export class RadarVigilanciaComponent implements OnInit {
     const libro = new ExcelJS.Workbook();
     this.agregarHoja(libro, 'Insumos del plan', ['Territorio', 'Escenario', 'Instrumento', 'Horizonte', 'Tipo de insumo', 'Información'],
       (d?.insumos ?? []).map(i => [this.selectedRegion, f.titulo, d?.instrumento, d?.horizonte, i.tipo, i.informacion]));
-    this.agregarHoja(libro, 'Diseño', ['Territorio', 'Escenario', 'Elemento de futuro', 'HP', 'Hecho precursor', 'Tipo', 'Prioridad', 'Necesidad de información'],
-      this.getHechos(f).filter(h => this.hechosPriorizados.includes(h.id)).map(h => [this.selectedRegion, f.titulo, this.getTituloElemento(h.elementoId), h.id, h.descripcion, h.tipo, this.prioridades[h.id] || 'Alta', this.necesidades[h.id] || 'Sí']));
+    this.agregarHoja(libro, 'Diseño', ['Territorio', 'Escenario', 'Elemento de futuro', 'HP', 'Hecho precursor', 'Tipo', 'Procedencia', 'Necesidad de información y criterio preliminar de observación'],
+      this.getHechos(f).filter(h => this.hechosPriorizados.includes(h.id)).map(h => [this.selectedRegion, f.titulo, this.getTituloElemento(h.elementoId), h.id, h.descripcion, h.tipo, this.getTituloElemento(h.elementoId), this.criterios[h.id] || h.indicador]));
     await this.guardarExcel(libro, 'matriz-diseno-vigilancia.xlsx');
   }
 
@@ -362,8 +466,8 @@ export class RadarVigilanciaComponent implements OnInit {
     this.actualizarHechosVigilados();
     this.hechoActivoId = this.hechosVigilados[0]?.id ?? null;
     this.pestanaPaso2 = 'ESTRATEGIA';
-    if (this.hechoActivoId) { this.abrirAsistente(this.hechoActivoId); }
-    this.pasoCaptacion = 4;
+    if (this.hechoActivoId) { this.abrirAsistente(this.hechoActivoId); this.recuperarAntecedentesPdrc(this.hechoActivoId); }
+    this.pasoCaptacion = 3;
     this.pasoActivo = 1;
   }
 
@@ -377,7 +481,7 @@ export class RadarVigilanciaComponent implements OnInit {
   pestanaPaso2: 'ESTRATEGIA' | 'EVIDENCIA' = 'ESTRATEGIA';
   asistente: AsistenteBusqueda | null = null;
 
-  pasoCaptacion: 4 | 5 = 4;
+  pasoCaptacion: 3 | 4 | 5 = 3;
   mostrarModalEvidencia = false;
   errorEvidencia = '';
   nuevaEvidencia = this.evidenciaVacia();
@@ -416,6 +520,7 @@ export class RadarVigilanciaComponent implements OnInit {
     this.hechoActivoId = hechoId;
     this.pestanaPaso2 = this.pasoCaptacion === 5 && this.getPerfil(hechoId) ? 'EVIDENCIA' : 'ESTRATEGIA';
     this.abrirAsistente(hechoId);
+    this.recuperarAntecedentesPdrc(hechoId);
   }
 
   getPerfil(hechoId: string): PerfilBusqueda | undefined {
@@ -951,7 +1056,7 @@ export class RadarVigilanciaComponent implements OnInit {
   get puedeIrAPaso4(): boolean { return !!this.fichaVigilada; }
   getValoracion(id: string): ValoracionHecho {
     if (!this.valoraciones[id]) {
-      this.valoraciones[id] = { estado: 'PENDIENTE', criticidad: 'Por definir', evidenciaIds: [], justificacion: '', ruptura: false, actualizacion: '' };
+      this.valoraciones[id] = { estado: 'PENDIENTE', criticidad: 'Crítica', evidenciaIds: [], justificacion: '', ruptura: false, actualizacion: '' };
     }
     return this.valoraciones[id];
   }
@@ -967,7 +1072,7 @@ export class RadarVigilanciaComponent implements OnInit {
     if (!region || !this.hechosVigilados.some(h => h.id === hechoId)) { return; }
     this.guardandoValoracion = hechoId;
     delete this.mensajeValoracion[hechoId];
-    this.catalogo.guardarValoracion(region, hechoId, JSON.parse(JSON.stringify(v))).subscribe({
+    this.catalogo.guardarValoracion(region, hechoId, JSON.parse(JSON.stringify({...v, criticidad: 'Crítica'}))).subscribe({
       next: guardada => {
         this.guardandoValoracion = null;
         if (this.selectedRegion !== region || this.valoraciones[hechoId] !== v) { return; }
@@ -990,7 +1095,7 @@ export class RadarVigilanciaComponent implements OnInit {
     const v = this.getValoracion(id);
     const faltan: string[] = [];
     if (v.estado === 'PENDIENTE') faltan.push('estado');
-    if (v.criticidad === 'Por definir') faltan.push('criticidad');
+
     if (!v.actualizacion.trim()) faltan.push('corte');
     if (!v.justificacion.trim()) faltan.push('justificación técnica');
     const seleccion = this.getEvidencias(id).filter(e => v.evidenciaIds.includes(e.id));
@@ -1007,19 +1112,19 @@ export class RadarVigilanciaComponent implements OnInit {
   get totalValorados(): number { return this.hechosVigilados.filter(h => this.valoracionCompleta(h.id)).length; }
   get totalActivados(): number { return this.hechosVigilados.filter(h => ['AMARILLO', 'NARANJA', 'ROJO'].includes(this.estadoHecho(h.id))).length; }
   get tasaActivacion(): number | null {
-    return this.hechosVigilados.length > 0 ? this.totalActivados / this.hechosVigilados.length : null;
+    return this.totalValorados > 0 ? this.totalActivados / this.totalValorados : null;
   }
-  get alertaCritica(): boolean { return this.hechosVigilados.some(h => this.valoracionCompleta(h.id) && (this.getValoracion(h.id).ruptura || this.estadoHecho(h.id) === 'ROJO' || (this.getValoracion(h.id).criticidad === 'Crítica' && ['NARANJA', 'AMARILLO'].includes(this.estadoHecho(h.id))))); }
-  get etiquetaRevision(): string {
-    return this.alertaCritica ? 'Revisión prioritaria por criticidad o ruptura' : this.tasaActivacion === null ? 'Evaluación parcial' : 'Umbral de revisión: POR_DEFINIR';
-  }
+  get cobertura(): number { return this.hechosVigilados.length ? this.totalValorados / this.hechosVigilados.length : 0; }
+  get intensidad(): number | null { const puntos: Record<string, number> = {VERDE:0, AMARILLO:1, NARANJA:2, ROJO:3, PENDIENTE:0}; return this.totalValorados ? this.hechosVigilados.reduce((n,h) => n + puntos[this.estadoHecho(h.id)], 0) / (3 * this.totalValorados) : null; }
+  get alertaCritica(): boolean { return this.hechosVigilados.some(h => this.valoracionCompleta(h.id) && (this.getValoracion(h.id).ruptura || this.estadoHecho(h.id) === 'ROJO')); }
+  get etiquetaRevision(): string { return this.alertaCritica ? 'Revisión prioritaria por estado rojo o ruptura' : this.tasaActivacion === null ? 'Evaluación pendiente' : this.tasaActivacion > 0.5 || (this.intensidad ?? 0) >= 1/3 ? 'Requiere revisión integrada' : 'Revisar dirección de las señales'; }
   etiquetaEstado(e: NivelAlerta): string {
     return ({ VERDE: 'Verde', AMARILLO: 'Amarillo', AMBAR: 'Amarillo', NARANJA: 'Naranja', ROJO: 'Rojo', PENDIENTE: 'Pendiente' })[e];
   }
   valoracionSinCambios(id: string): boolean {
     const v = this.getValoracion(id), g = this.valoracionesGuardadas[id];
     const campos = (x: ValoracionHecho) => JSON.stringify([x.estado, x.criticidad, [...x.evidenciaIds].sort(), x.justificacion, x.ruptura, x.actualizacion]);
-    return g ? campos(v) === campos(g) : v.estado === 'PENDIENTE' && !v.evidenciaIds.length && !v.justificacion && !v.actualizacion && !v.ruptura && v.criticidad === 'Por definir';
+    return g ? campos(v) === campos(g) : v.estado === 'PENDIENTE' && !v.evidenciaIds.length && !v.justificacion && !v.actualizacion && !v.ruptura ;
   }
   comunicarAlerta(emitir = true): void {
     this.errorAnalisis = '';

@@ -44,7 +44,7 @@ def pertinente(item, ctx):
     return bool(texto & tematicos) and (len(texto & tematicos) >= 2 or any(set(tokens(t)) and set(tokens(t)) <= texto for t in ctx['terminos']))
 
 # Equivalencias acotadas para vigilancia respiratoria, incluso en inglés.
-_GRUPOS = [set('respiratorio respiratoria respiratorios respiratorias respiratory irag sari neumonia pneumonia'.split()), set('cepa variante variant strain genomica genomic'.split()), set('hospital hospitalaria hospitalizaciones hospitalization admissions uci icu'.split()), set('transmision transmission contagios brote outbreak'.split())]
+_GRUPOS = [set('respiratorio respiratoria respiratorios respiratorias respiratory irag sari neumonia pneumonia influenza gripe flu bronquiolitis rsv vrs'.split()), set('cepa variante variant strain genomica genomic'.split()), set('hospital hospitalaria hospitalizaciones hospitalization admissions uci icu'.split()), set('transmision transmission contagios brote outbreak'.split())]
 
 def pertinente(item, ctx):
     texto = set(tokens(' '.join(str(item.get(k) or '') for k in ('titulo','fragmento'))))
@@ -52,3 +52,16 @@ def pertinente(item, ctx):
     coincidencias = texto & tematicos
     grupos = [g for g in _GRUPOS if g & tematicos and g & texto]
     return bool(grupos or len(coincidencias) >= 2 or any(len(set(tokens(t))) >= 2 and set(tokens(t)) <= texto and set(tokens(t)) & tematicos for t in ctx['terminos']))
+
+
+def pertinencia_oficial(item, ctx):
+    """Topic overlap, excluding territory and generic administrative words."""
+    if pertinente(item, ctx):
+        return 'ALTA'
+    generic = STOP | set('graves eventos inusitados enfermedades atencion capacidad presion medica sostenida local nacional regional informe boletin ministerio peru salud gobierno sistema servicios publico publica'.split())
+    topic = (set(ctx.get('vocabulario',())) | set(tokens(ctx.get('indicador',''))) | set(tokens(' '.join(ctx.get('terminos',[]))))) - generic - set(tokens(ctx.get('territorio','')))
+    words = set(tokens(' '.join(str(item.get(k) or '') for k in ('titulo','fragmento'))))
+    def stem(w):
+        return w[:-2] if len(w)>5 and w.endswith('es') else w[:-1] if len(w)>4 and w.endswith('s') else w
+    overlap = {stem(w) for w in topic} & {stem(w) for w in words}
+    return 'MEDIA' if overlap else 'BAJA'

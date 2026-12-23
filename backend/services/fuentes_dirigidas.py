@@ -4,7 +4,7 @@ import httpx
 import feedparser
 
 NEWS = 'https://news.google.com/rss/search'
-WHO = 'https://www.who.int/feeds/entity/don/en/rss.xml'
+WHO = 'https://www.who.int/rss-feeds/news-english.xml'
 
 async def leer_feed(client, url, params=None):
     from services.busqueda import LIMITADOR
@@ -16,18 +16,23 @@ async def leer_feed(client, url, params=None):
         raise ValueError('Respuesta no RSS/Atom')
     return feed.entries
 
-async def noticias(client, q, limit, *, sitios=()):
+async def noticias(client, q, limit, *, sitios=(), nivel="ABIERTA", idioma="es"):
     from services.busqueda import _item, _operadores
     # Los enlaces de Google News son intermediarios: nunca clasificarlos como oficiales.
     query = _operadores(q)
     if sitios:
         query += ' (' + ' OR '.join('site:'+s for s in sitios) + ')'
-    entries = await leer_feed(client, NEWS, {'q':query,'hl':'es-419','gl':'PE','ceid':'PE:es-419'})
-    return [_item(e.get('title'), e.get('source',{}).get('title','Google News'), e.get('link'), 'ABIERTA', fecha=e.get('published'), fragmento=e.get('summary')) for e in entries[:limit]]
+    entries = await leer_feed(client, NEWS, {'q':query,'hl':'en-US' if idioma=='en' else 'es-419','gl':'US' if idioma=='en' else 'PE','ceid':'US:en' if idioma=='en' else 'PE:es-419'})
+    return [_item(e.get('title'), e.get('source',{}).get('title','Google News'), e.get('link'), nivel, fecha=e.get('published'), fragmento=e.get('summary')) for e in entries[:limit]]
 
 async def oms(client, q, limit):
     from services.busqueda import _item
-    entries = await leer_feed(client, WHO)
+    try:
+        entries = await leer_feed(client, WHO)
+    except (httpx.HTTPError, ValueError):
+        from services.busqueda import buscar_searxng, _aviso
+        _aviso("OMS RSS", "Feed no disponible; se intenta busqueda por dominio OMS.")
+        return await buscar_searxng(client, q, limit, sitios=["who.int"], nivel="OFICIAL_INTERNACIONAL", etiqueta="OMS")
     return [_item(e.get('title'),'OMS',e.get('link'),'OFICIAL_INTERNACIONAL',fecha=e.get('published'),fragmento=e.get('summary')) for e in entries if urlsplit(e.get('link','')).hostname in ('www.who.int','who.int')][:max(limit,50)]
 
 async def portal_gob(client, q, limit, *, entidad):
@@ -54,3 +59,23 @@ async def portal_gob(client, q, limit, *, entidad):
         if p.hostname!='www.gob.pe' or not p.path.startswith(f'/institucion/{entidad}/noticias/') or len(title)<20 or link in seen: continue
         seen.add(link); out.append(_item(title,entidad.upper(),link,'OFICIAL'))
     return out[:max(limit,50)]
+
+
+async def noticias_oficiales(client, q, limit, *, sitios, nivel):
+    """Indexed official publishers; intermediary links require manual verification."""
+    from services.busqueda import _item, _operadores
+    from services.evidencias import coincide
+    hosts = list(dict.fromkeys(s.split('/')[0] for s in sitios))
+    query = _operadores(q) + ' (' + ' OR '.join('site:'+s for s in hosts) + ')'
+    entries = await leer_feed(client, NEWS, {'q':query,'hl':'es-419','gl':'PE','ceid':'PE:es-419'})
+    out = []
+    for e in entries:
+        source = e.get('source') or {}
+        publisher = source.get('href','')
+        if not any(coincide(publisher,h) for h in hosts):
+            continue
+        item = _item(e.get('title'), source.get('title'), e.get('link'), nivel, fecha=e.get('published'), fragmento=e.get('summary'))
+        item['publicador_url'] = publisher
+        item['enlace_intermediario'] = True
+        out.append(item)
+    return out[:limit]

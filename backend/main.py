@@ -3,6 +3,9 @@ Vigilancia Estratégica ONP · punto de entrada.
 Ejecutar desde esta carpeta:  uvicorn main:app --reload --port 8000
 Documentación interactiva:    http://localhost:8000/docs
 """
+import logging
+from logging.handlers import RotatingFileHandler
+from config import RUNTIME_DIR
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -13,6 +16,16 @@ from metodologia import TITULO, FASES
 from routers import busqueda, captacion, diseno, analisis, retroalimentacion
 from storage import NoEncontrado
 
+RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
+logger = logging.getLogger("vigilancia")
+logger.setLevel(logging.INFO)
+if not logger.handlers:
+    handler = RotatingFileHandler(RUNTIME_DIR / "vigilancia.log", maxBytes=2_000_000, backupCount=3, encoding="utf-8")
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    logger.addHandler(handler)
+    logger.addHandler(logging.StreamHandler())
+    logger.propagate = False
+
 app = FastAPI(title=TITULO, version=VERSION)
 
 app.add_middleware(
@@ -22,6 +35,13 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+@app.middleware("http")
+async def cabeceras_seguridad(request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
 
 @app.exception_handler(NoEncontrado)
 async def _no_encontrado(request: Request, exc: NoEncontrado):
@@ -39,6 +59,8 @@ async def _datos_no_validos(request: Request, exc: RequestValidationError):
 
 
 app.include_router(busqueda.router)
+from routers import pdrc
+app.include_router(pdrc.router)
 app.include_router(diseno.router)
 app.include_router(captacion.router)
 app.include_router(analisis.router)
