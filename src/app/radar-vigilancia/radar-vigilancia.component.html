@@ -30,7 +30,7 @@
     <h5>Resumen de resultados</h5><p>{{ (fichaVigilada || fichaActiva)?.titulo }} · {{ selectedRegion }}</p>
     <p *ngIf="!fichaVigilada" class="text-muted">Seleccione y confirme los hechos críticos para consultar los resultados disponibles.</p>
     <ng-container *ngIf="fichaVigilada">
-      <div class="sem-grid"><div class="vig-kpi">Cobertura<strong>{{ cobertura | percent:'1.0-2' }}</strong></div><div class="vig-kpi">Activación<strong>{{ tasaActivacion === null ? 'No calculable' : (tasaActivacion | percent:'1.0-2') }}</strong></div><div class="vig-kpi">Intensidad<strong>{{ intensidad === null ? 'No calculable' : (intensidad | percent:'1.0-2') }}</strong></div></div>
+      <div class="sem-grid"><div class="vig-kpi">Cobertura<strong>{{ cobertura === null ? 'N/D' : (cobertura | percent:'1.0-2') }}</strong></div><div class="vig-kpi">Activación<strong>{{ tasaActivacion === null ? 'N/D' : (tasaActivacion | percent:'1.0-2') }}</strong></div><div class="vig-kpi">Intensidad<strong>{{ intensidad === null ? 'N/D' : (intensidad | percent:'1.0-2') }}</strong></div></div>
       <p>{{ etiquetaRevision }}</p><p *ngIf="alerta || resultado">{{ (alerta || resultado)?.situacion }} · {{ (alerta || resultado)?.interpretacion }} · {{ (alerta || resultado)?.accion }}</p>
       <div class="table-responsive"><table class="table table-sm"><thead><tr><th>Hecho precursor crítico</th><th>Estado</th></tr></thead><tbody><tr *ngFor="let h of hechosVigilados"><td>{{ h.descripcion }}</td><td [ngClass]="'res-' + estadoHecho(h.id).toLowerCase()">{{ etiquetaEstado(estadoHecho(h.id)) }}</td></tr></tbody></table></div>
       <button class="btn btn-outline-primary me-2" (click)="pasoActivo = 2">Ver proceso metodológico</button><button class="btn btn-outline-primary" (click)="pasoActivo = 3">Respuesta institucional</button>
@@ -81,6 +81,11 @@
             <p *ngIf="pdrcCargandoTerritorio">Cargando instrumentos registrados...</p>
             <ng-container *ngIf="selectedRegion && !pdrcCargandoTerritorio">
               <label class="form-label">Instrumento de planeamiento</label>
+              <p class="small text-danger" *ngIf="pdrcCatalogoError">{{pdrcCatalogoError}}</p>
+              <div *ngIf="pdrcRegistrados.length" class="mb-3">
+                <label class="form-label">PDRC previamente procesados</label>
+                <div *ngFor="let registro of pdrcRegistrados" class="mb-1"><button type="button" class="btn btn-outline-primary btn-sm" [disabled]="pdrcBusy" (click)="recuperarPdrc(registro)">{{registro.nombre}} · {{registro.horizonte}}</button></div>
+              </div>
               <div class="mb-3">
                 <button type="button" class="btn me-2" [class.btn-primary]="pdrcModo === 'existente'" [class.btn-outline-primary]="pdrcModo !== 'existente'" [disabled]="!instrumentosDisponibles.length || pdrcBusy" (click)="pdrcModo = 'existente'">Usar instrumento registrado</button>
                 <button type="button" class="btn" [class.btn-primary]="pdrcModo === 'nuevo'" [class.btn-outline-primary]="pdrcModo !== 'nuevo'" [disabled]="pdrcBusy" (click)="pdrcModo = 'nuevo'">Incorporar PDRC</button>
@@ -126,11 +131,11 @@
               <details><summary>Etapa 1 · Recuperar los insumos existentes</summary><p *ngFor="let i of d.insumos"><strong>{{ i.tipo }}:</strong> {{ i.informacion }}</p></details>
             </div>
             <div class="col-md-7"><h6>Etapa 2 · Reconstruir la secuencia lógica del escenario</h6>
-              <p *ngIf="pdrcVinculado" class="small">Los vínculos existentes se muestran primero. Si no hay vínculos previos, consulta el inventario y selecciona los pertinentes.</p><button *ngIf="pdrcVinculado" class="btn btn-outline-primary btn-sm mb-2" (click)="mostrarTodosElementos = !mostrarTodosElementos">{{ mostrarTodosElementos ? 'Ver selección y vínculos previos' : 'Ver todos los elementos' }}</button><div class="vig-nodo w-100" *ngFor="let e of elementosVisibles(f); trackBy: trackElementoDiseno"><input type="checkbox" [checked]="elementosPriorizados.includes(e.ficha.id)" (change)="alternarPrioridadElemento(e.ficha.id)"> {{ e.ficha.titulo }}<small class="d-block text-muted">{{ e.justificacion }}</small><textarea *ngIf="elementosPriorizados.includes(e.ficha.id)" class="form-control form-control-sm" [ngModel]="e.justificacion" (ngModelChange)="actualizarVinculo(f,e.ficha.id,$event)" placeholder="Justificar vínculo"></textarea></div>
+              <p *ngIf="pdrcVinculado" class="small">Los vínculos existentes se muestran primero. Si no hay vínculos previos, consulta el inventario y selecciona los pertinentes.</p><button *ngIf="pdrcVinculado" class="btn btn-outline-primary btn-sm mb-2" (click)="mostrarTodosElementos = !mostrarTodosElementos">{{ mostrarTodosElementos ? 'Ver selección y vínculos previos' : 'Ver todos los elementos' }}</button><div class="vig-nodo w-100" *ngFor="let e of elementosVisibles(f); trackBy: trackElementoDiseno"><input type="checkbox" [checked]="elementosSeleccionados.includes(e.ficha.id)" (change)="alternarSeleccionElemento(e.ficha.id)"> {{ e.ficha.titulo }}<small class="d-block text-muted">{{ e.justificacion }}</small><textarea *ngIf="elementosSeleccionados.includes(e.ficha.id)" class="form-control form-control-sm" [ngModel]="e.justificacion" (ngModelChange)="actualizarVinculo(f,e.ficha.id,$event)" placeholder="Justificar vínculo"></textarea></div>
             </div>
           </div>
         </ng-container>
-        <div class="vig-acciones"><button class="btn btn-outline-primary" (click)="pasoDiseno = 1">Volver</button><button class="btn btn-primary" [disabled]="!elementosPriorizados.length || !getEtapasCompletas(fichaActiva)[0]" (click)="pasoDiseno = 3">Continuar</button></div>
+        <div class="vig-acciones"><button class="btn btn-outline-primary" (click)="pasoDiseno = 1">Volver</button><button class="btn btn-primary" [disabled]="!elementosSeleccionados.length || !getEtapasCompletas(fichaActiva)[0]" (click)="pasoDiseno = 3">Continuar</button></div>
       </section>
       <section class="vig-detalle" *ngIf="pasoDiseno === 3">
                         <!-- Etapa 3 -->
@@ -151,14 +156,14 @@
                           <div class="table-responsive"><table class="table table-sm vig-tabla">
                             <thead><tr><th>Seleccionar</th><th>Hecho precursor</th><th>Tipo</th><th>Procedencia</th><th>Necesidad de información y criterio preliminar de observación</th></tr></thead>
                             <tbody><tr *ngFor="let h of candidatos">
-                              <td><input type="checkbox" [checked]="hechosPriorizados.includes(h.id)" (change)="alternarHechoPrioritario(h.id)"></td>
+                              <td><input type="checkbox" [checked]="hechosSeleccionados.includes(h.id)" (change)="alternarSeleccionHecho(h.id)"></td>
                               <td>{{ h.descripcion }}<small class="d-block text-muted">{{ getTituloElemento(h.elementoId) }}</small></td>
                               <td>{{ h.tipo | titlecase }}</td>
                               <td>{{ getTituloElemento(h.elementoId) }}</td><td><textarea class="form-control form-control-sm" rows="2" [ngModel]="criterios[h.id] || h.indicador" (ngModelChange)="criterios[h.id] = $event"></textarea></td>
                             </tr></tbody></table></div>
                           <p *ngIf="!candidatos.length">No hay hechos asociados. Registra uno para continuar.</p>
-<div *ngIf="elementosPriorizados.length" class="mt-3">
-<h6>Registrar hecho precursor</h6><select class="form-select mb-2" [(ngModel)]="hpElemento"><option value="">Seleccionar elemento de futuro</option><option *ngFor="let id of elementosPriorizados" [value]="id">{{getTituloElemento(id)}}</option></select>
+<div *ngIf="elementosSeleccionados.length" class="mt-3">
+<h6>Registrar hecho precursor</h6><select class="form-select mb-2" [(ngModel)]="hpElemento"><option value="">Seleccionar elemento de futuro</option><option *ngFor="let id of elementosSeleccionados" [value]="id">{{getTituloElemento(id)}}</option></select>
 <input class="form-control mb-2" [(ngModel)]="hpDescripcion" placeholder="Enunciado del hecho precursor">
 <select class="form-select mb-2" [(ngModel)]="hpTipo"><option value="POTENCIAL">Potencial</option><option value="OBSERVABLE">Observable (con evidencia verificable)</option></select>
 <textarea class="form-control mb-2" [(ngModel)]="hpNecesidad" placeholder="Necesidad de información y criterio preliminar"></textarea>
@@ -225,7 +230,7 @@
                 <strong>Indicador:</strong> {{ ha.indicador }} · <strong>Umbral:</strong> {{ ha.umbral }}
               </p>
 
-              <section *ngIf="pasoCaptacion === 3"><h6>Paso 1. Recuperar antecedentes y fuentes</h6><p class="small text-muted">Revisa primero los antecedentes del instrumento. Luego configura la búsqueda para este hecho precursor.</p><table class="table table-sm"><thead><tr><th>Procedencia</th><th>Información contenida en el instrumento</th><th>Fuente consignada</th></tr></thead><tbody><tr *ngFor="let r of getMaterial(ha.id)?.referenciasPlan"><td>{{ r.tipo }}</td><td>{{ r.descripcion }}</td><td>No desagregada en el registro actual</td></tr></tbody></table><div *ngIf="pdrcVinculado">
+              <section *ngIf="pasoCaptacion === 3"><h6>Paso 1. Recuperar antecedentes y fuentes ya utilizadas</h6><p class="small text-muted">Revisa primero los antecedentes del instrumento. Luego configura la búsqueda para este hecho precursor.</p><table class="table table-sm"><thead><tr><th>Procedencia</th><th>Información contenida en el instrumento</th><th>Fuente consignada</th></tr></thead><tbody><tr *ngFor="let r of getMaterial(ha.id)?.referenciasPlan"><td>{{ r.tipo }}</td><td>{{ r.descripcion }}</td><td>No desagregada en el registro actual</td></tr></tbody></table><div *ngIf="pdrcVinculado">
                 <h6>Antecedentes recuperados del PDF (preliminares)</h6><details class="mb-2"><summary>Consultar otro término en el PDF</summary><input class="form-control mb-2" [(ngModel)]="pdrcQuery" placeholder="Indicador o término"><button class="btn btn-outline-primary" (click)="consultarPdrc()">Buscar en PDF</button><div *ngFor="let h of pdrcHits"><strong>Página PDF {{h.pagina}}</strong><p>{{h.fragmento}}</p></div></details>
                 <p *ngIf="pdrcAntecedentesBusy">Consultando documento...</p><p class="text-danger" *ngIf="pdrcAntecedentesError">{{pdrcAntecedentesError}}</p>
                 <p *ngIf="!pdrcAntecedentesBusy && !pdrcAntecedentes.length">Sin fragmentos recuperados.</p>
@@ -421,7 +426,7 @@
 
         <!-- Escaneo del horizonte -->
         <details class="vig-detalle p2-tabs mt-4" *ngIf="pasoCaptacion === 5">
-          <summary class="fw-bold mb-1">Escaneo del horizonte (complementario)</summary>
+          <summary class="fw-bold mb-1">Etapa complementaria: Escaneo del horizonte</summary>
           <p class="small text-muted">
             Señales nuevas que no estaban en el diseño. Primero se evalúan (relevancia, persistencia y potencial de
             impacto);
@@ -671,13 +676,13 @@
           </div>
         </section>
         <section class="vig-detalle mt-3">
-          <h5 class="fw-bold">Etapa 2 · Integrar señales y estimar la situación del escenario</h5>
+          <h5 class="fw-bold">Etapa 2 · Integrar las señales y estimar la situación del escenario</h5>
           <div class="sem-grid mt-3">
-            <div class="vig-kpi"><small>Cobertura</small><strong>{{ cobertura | percent:'1.0-2' }}</strong></div><div class="vig-kpi"><small>Intensidad</small><strong>{{ intensidad === null ? 'No calculable' : (intensidad | percent:'1.0-2') }}</strong></div><div class="vig-kpi"><small>Hechos vigilados</small><strong>{{ hechosVigilados.length }}</strong></div>
+            <div class="vig-kpi"><small>Cobertura</small><strong>{{ cobertura === null ? 'N/D' : (cobertura | percent:'1.0-2') }}</strong></div><div class="vig-kpi"><small>Intensidad</small><strong>{{ intensidad === null ? 'N/D' : (intensidad | percent:'1.0-2') }}</strong></div><div class="vig-kpi"><small>Hechos vigilados</small><strong>{{ hechosVigilados.length }}</strong></div>
             <div class="vig-kpi"><small>Hechos valorados</small><strong>{{ totalValorados }}</strong></div>
             <div class="vig-kpi"><small>Activados</small><strong>{{ totalActivados }}</strong></div>
-            <div class="vig-kpi"><small>Tasa de activación</small><strong>{{ tasaActivacion === null ? 'No calculable' :
-                (tasaActivacion | percent:'1.0-1') }}</strong></div>
+            <div class="vig-kpi"><small>Tasa de activación</small><strong>{{ tasaActivacion === null ? 'N/D' :
+                (tasaActivacion | percent:'1.0-2') }}</strong></div>
           </div>
           <p class="vig-aviso mt-3">{{ etiquetaRevision }}. La tasa es descriptiva y no representa una probabilidad. La cobertura de valoración se muestra por separado. </p>
         </section>

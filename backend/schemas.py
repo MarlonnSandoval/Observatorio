@@ -41,8 +41,6 @@ class HechoPrecursor(BaseModel):
     descripcion: str
     origen: str = "PDF_EXTERNO"
     estado: str = "PROPUESTO"
-    prioridad: str = "POR_DEFINIR"
-    req_info: str = "POR_DEFINIR"
     razonamiento: RazonamientoHecho
     indicador: str
     lineaBase: str
@@ -197,7 +195,6 @@ EstadoHecho = Literal['PENDIENTE', 'VERDE', 'AMARILLO', 'NARANJA', 'ROJO']
 
 class ValoracionHecho(BaseModel):
     estado: EstadoHecho
-    criticidad: Literal['Por definir', 'Baja', 'Media', 'Alta', 'Crítica']
     evidenciaIds: List[str]
     justificacion: str
     ruptura: bool
@@ -205,7 +202,17 @@ class ValoracionHecho(BaseModel):
     completa: bool = False
     desactualizada: bool = False
 
+class IndicadoresVigilancia(BaseModel):
+    total: int
+    valorados: int
+    activados: int
+    cobertura: float | None
+    tasa_activacion: float | None
+    intensidad: float | None
+
+
 class AlertaVigilancia(BaseModel):
+    indicadores: IndicadoresVigilancia | None = None
     hechoIds: list[str] | None = None
     id: str = ''
     nivel: EstadoHecho

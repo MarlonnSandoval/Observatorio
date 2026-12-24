@@ -52,6 +52,9 @@ const clonar = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 @Injectable({ providedIn: 'root' })
 export class VigilanciaService {
 
+  pdrcCatalogo(territorio: string) { return this.http.get<any>(`${VIGILANCIA_API_URL}/pdrc/catalogo`, {params: {territorio}}); }
+  pdrcRecuperar(id: string) { return this.http.get<any>(`${VIGILANCIA_API_URL}/pdrc/${id}`); }
+  pdrcRegistrar(id: string, territorio: string, horizonte: string) { return this.http.post<any>(`${VIGILANCIA_API_URL}/pdrc/${id}/vincular`, {territorio, horizonte}); }
   pdrcArchivo(file: File) { return this.http.post<any>(`${VIGILANCIA_API_URL}/pdrc/archivo`, file, {params: {nombre: file.name}}); }
   pdrcEnlace(url: string) { return this.http.post<any>(`${VIGILANCIA_API_URL}/pdrc/enlace`, {url}); }
   pdrcBuscar(id: string, q: string) { return this.http.get<any>(`${VIGILANCIA_API_URL}/pdrc/${id}/buscar`, {params: {q}}); }

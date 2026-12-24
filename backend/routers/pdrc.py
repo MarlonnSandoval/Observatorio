@@ -44,6 +44,20 @@ async def archivo(request:Request,nombre:str='documento.pdf'):
         if len(data)>ex.LIMIT: raise HTTPException(413,'Archivo superior a 50 MB')
     try: return await run_in_threadpool(ex.extract,bytes(data),nombre)
     except (ValueError,RuntimeError) as e: raise HTTPException(400,str(e))
+class Vinculo(BaseModel):
+    territorio: str
+    horizonte: str
+
+@router.get('/catalogo')
+def catalogo(territorio: str):
+    return {'items': ex.catalog(territorio)}
+
+@router.post('/{key}/vincular')
+def vincular(key: str, body: Vinculo):
+    try: return ex.register(key, body.territorio, body.horizonte)
+    except FileNotFoundError: raise HTTPException(404, 'Documento no encontrado')
+    except ValueError as e: raise HTTPException(400, str(e))
+
 @router.get('/{key}')
 def documento(key:str):
     try: return ex.summary(ex.load(key))

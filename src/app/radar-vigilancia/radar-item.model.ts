@@ -208,10 +208,8 @@ export interface CapturaTerritorio {
 }
 // Fase 3: estados de vigilancia (PENDIENTE no equivale a Verde).
 export type EstadoHecho = 'VERDE' | 'AMARILLO' | 'NARANJA' | 'ROJO' | 'PENDIENTE';
-export type CriticidadHecho = 'Por definir' | 'Baja' | 'Media' | 'Alta' | 'Crítica';
 export interface ValoracionHecho {
   estado: EstadoHecho;
-  criticidad: CriticidadHecho;
   evidenciaIds: string[];
   justificacion: string;
   ruptura: boolean;
@@ -220,7 +218,17 @@ export interface ValoracionHecho {
   desactualizada?: boolean;    // calculado por el servidor
 }
 export type SituacionEscenario = 'En vigilancia – evaluación parcial' | 'Sin cambio concluyente' | 'Aproximación' | 'Alejamiento' | 'Transformación' | 'Materialización';
+export interface IndicadoresVigilancia {
+  total: number;
+  valorados: number;
+  activados: number;
+  cobertura: number | null;
+  tasa_activacion: number | null;
+  intensidad: number | null;
+}
+
 export interface AlertaVigilancia {
+  indicadores?: IndicadoresVigilancia;
   hechoIds?: string[];
   id: string;
   nivel: EstadoHecho;

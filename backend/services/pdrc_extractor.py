@@ -62,3 +62,30 @@ def search(key,q):
             score=sum(w in norm(line) for w in tokens)
             if score: hits.append({'pagina':p['pagina'],'fragmento':' '.join(lines[max(0,i-1):i+5]),'puntaje':score})
     return sorted(hits,key=lambda x:-x['puntaje'])[:20]
+
+# One atomic metadata file per document and territory; existing indexes remain intact.
+def register(key, territorio, horizonte):
+    from datetime import datetime, timezone
+    from tempfile import NamedTemporaryFile
+    obj = load(key)
+    territorio = territorio.strip()
+    if not territorio or len(territorio)>100 or not re.fullmatch(r'20\d{2}-20\d{2}', horizonte):
+        raise ValueError('Territorio o periodo invalido (AAAA-AAAA)')
+    if int(horizonte[:4]) > int(horizonte[5:]): raise ValueError('Periodo invertido')
+    folder = ROOT/key/'territorios'; folder.mkdir(exist_ok=True)
+    target = folder/(hashlib.sha256(norm(territorio).encode()).hexdigest()+'.json')
+    record = {'id':key,'territorio':territorio,'horizonte':horizonte,'nombre':obj['nombre'],'fecha_registro':datetime.now(timezone.utc).isoformat()}
+    with NamedTemporaryFile(mode='w',encoding='utf8',dir=folder,delete=False) as f:
+        json.dump(record,f,ensure_ascii=False); tmp=Path(f.name)
+    tmp.replace(target)
+    return record
+
+def catalog(territorio):
+    items=[]
+    for path in ROOT.glob('*/territorios/*.json'):
+        try:
+            record=json.loads(path.read_text(encoding='utf8'))
+            if norm(record['territorio'])==norm(territorio.strip()):
+                load(record['id']); items.append(record)
+        except (ValueError, OSError, KeyError): continue
+    return sorted(items,key=lambda x:x['fecha_registro'],reverse=True)

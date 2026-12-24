@@ -65,9 +65,30 @@ export class RadarVigilanciaComponent implements OnInit {
   private normalizarPdrc(t: string): string {
     return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(x => x && !['de','del','la','las','el','los'].includes(x)).join(' ');
   }
+  pdrcRegistrados: any[] = [];
+  pdrcCatalogoError = '';
+  cargarCatalogoPdrc(region: string): void {
+    this.pdrcRegistrados = []; this.pdrcCatalogoError = '';
+    this.catalogo.pdrcCatalogo(region).subscribe({next: r => { if (this.selectedRegion === region) this.pdrcRegistrados = r.items || []; }, error: () => { if (this.selectedRegion === region) this.pdrcCatalogoError = 'No se pudo recuperar el catálogo documental.'; }});
+  }
+  recuperarPdrc(registro: any): void {
+    const region = this.selectedRegion;
+    this.pdrcBusy = true; this.pdrcError = '';
+    this.catalogo.pdrcRecuperar(registro.id).subscribe({next: r => {
+      if (this.selectedRegion !== region) return;
+      this.pdrcDoc = r; this.pdrcHorizonte = registro.horizonte; this.pdrcModo = 'nuevo'; this.pdrcBusy = false; this.pdrcVinculado = false;
+    }, error: () => { if (this.selectedRegion === region) { this.pdrcBusy = false; this.pdrcError = 'Documento no disponible; vuelve a cargar el PDF.'; } }});
+  }
   continuarPdrc(): void {
-    this.vincularPdrc();
-    if (this.pdrcVinculado) this.continuarContexto();
+    if (!this.pdrcDoc || !this.selectedRegion || this.pdrcBusy) return;
+    const region = this.selectedRegion;
+    this.pdrcBusy = true; this.pdrcError = '';
+    this.catalogo.pdrcRegistrar(this.pdrcDoc.id, region, this.pdrcHorizonte.trim()).subscribe({next: () => {
+      if (this.selectedRegion !== region) return;
+      this.pdrcBusy = false; this.vincularPdrc();
+      if (this.pdrcVinculado) this.continuarContexto();
+      this.cargarCatalogoPdrc(region);
+    }, error: e => { if (this.selectedRegion === region) { this.pdrcBusy = false; this.pdrcError = e.error?.detail || 'No se pudo registrar el instrumento.'; } }});
   }
   vincularPdrc(): void {
     if (!this.pdrcDoc || !this.selectedRegion || this.pdrcCargandoTerritorio || this.pdrcVinculado || !this.pdrcInstrumento.trim() || !this.pdrcHorizonte.trim()) return;
@@ -98,7 +119,7 @@ export class RadarVigilanciaComponent implements OnInit {
       const f = fichaPara(r,i);
       const prev = diseno.escenarios[f.id];
       const conocidos = prev?.elementos ?? [];
-      diseno.escenarios[f.id] = {instrumento, horizonte, url:doc.url || '', estado:'PROPUESTO', insumos:[{tipo:'Escenario extraído', informacion:`${r.titulo} · ${referencia(r)}`}], elementos:[...conocidos, ...elementos.filter(e => !conocidos.some(c => c.elementoId === e.elementoId))]};
+      diseno.escenarios[f.id] = {instrumento, horizonte, url:doc.url || '', estado:prev?.estado ?? 'PROPUESTO', insumos:[{tipo:'Escenario extraído', informacion:`${r.titulo} · ${referencia(r)}`}], elementos:[...conocidos, ...elementos.filter(e => !conocidos.some(c => c.elementoId === e.elementoId))]};
     });
     this.diseno = diseno;
     this.pdrcRegion = this.selectedRegion;
@@ -122,10 +143,11 @@ export class RadarVigilanciaComponent implements OnInit {
     if (this.pdrcVinculado) return;
     const file = event ? (event.target as HTMLInputElement).files?.[0] : undefined;
     if (event && !file) return;
+    const region = this.selectedRegion;
     this.pdrcBusy = true; this.pdrcError = ''; this.pdrcDoc = null; this.pdrcHits = [];
     (file ? this.catalogo.pdrcArchivo(file) : this.catalogo.pdrcEnlace(this.pdrcUrl)).subscribe({
-      next: r => { this.pdrcDoc = r; this.pdrcBusy = false; const periodo = String(r.nombre || '').match(/(20\d{2})[-_– ]+(20\d{2})/); if (periodo) this.pdrcHorizonte = `${periodo[1]}-${periodo[2]}`; },
-      error: e => { this.pdrcError = e.error?.detail || 'No se pudo procesar el PDF'; this.pdrcBusy = false; }
+      next: r => { if (this.selectedRegion !== region) return; this.pdrcDoc = r; this.pdrcBusy = false; const periodo = String(r.nombre || '').match(/(20\d{2})[-_– ]+(20\d{2})/); if (periodo) this.pdrcHorizonte = `${periodo[1]}-${periodo[2]}`; },
+      error: e => { if (this.selectedRegion !== region) return; this.pdrcError = e.error?.detail || 'No se pudo procesar el PDF'; this.pdrcBusy = false; }
     });
   }
   consultarPdrc() {
@@ -179,6 +201,7 @@ export class RadarVigilanciaComponent implements OnInit {
     this.limpiarAnalisis();
     this.pasoActivo = 0;
     this.selectedRegion = regionName;
+    this.pdrcBusy = false; this.cargarCatalogoPdrc(regionName);
     this.errorServicio = '';
     this.fichaVigilada = null; this.hechosVigiladosCache = [];
     this.fichaActiva = null;
@@ -256,26 +279,24 @@ export class RadarVigilanciaComponent implements OnInit {
   // =====================================================================
   categoriaActiva: CategoriaVig = 'Escenarios';
   fichaActiva: FichaCatalogo | null = null;
-  elementosPriorizados: string[] = [];
-  hechosPriorizados: string[] = [];
+  elementosSeleccionados: string[] = [];
+  hechosSeleccionados: string[] = [];
   idsVigilados: string[] = [];
   criterios: Record<string, string> = {};
-  prioridades: Record<string, string> = {};
-  necesidades: Record<string, string> = {};
-  alternarPrioridadElemento(id: string): void {
-    this.elementosPriorizados = this.elementosPriorizados.includes(id) ? this.elementosPriorizados.filter(x => x !== id) : [...this.elementosPriorizados, id];
-    this.hechosPriorizados = this.hechosPriorizados.filter(x => this.getHechos(this.fichaActiva).some(h => h.id === x && this.elementosPriorizados.includes(h.elementoId)));
+  alternarSeleccionElemento(id: string): void {
+    this.elementosSeleccionados = this.elementosSeleccionados.includes(id) ? this.elementosSeleccionados.filter(x => x !== id) : [...this.elementosSeleccionados, id];
+    this.hechosSeleccionados = this.hechosSeleccionados.filter(x => this.getHechos(this.fichaActiva).some(h => h.id === x && this.elementosSeleccionados.includes(h.elementoId)));
   }
-  alternarHechoPrioritario(id: string): void {
-    this.hechosPriorizados = this.hechosPriorizados.includes(id) ? this.hechosPriorizados.filter(x => x !== id) : [...this.hechosPriorizados, id];
+  alternarSeleccionHecho(id: string): void {
+    this.hechosSeleccionados = this.hechosSeleccionados.includes(id) ? this.hechosSeleccionados.filter(x => x !== id) : [...this.hechosSeleccionados, id];
   }
   hpElemento = ''; hpDescripcion = ''; hpNecesidad = ''; hpTipo: TipoHecho = 'POTENCIAL';
   mostrarTodosElementos = false;
   agregarHechoManual(): void {
-    if (!this.diseno || !this.elementosPriorizados.includes(this.hpElemento) || !this.hpDescripcion.trim() || !this.hpNecesidad.trim()) return;
+    if (!this.diseno || !this.elementosSeleccionados.includes(this.hpElemento) || !this.hpDescripcion.trim() || !this.hpNecesidad.trim()) return;
     const id = 'HP-M-' + Date.now().toString(36);
     this.diseno.hechos.push({id, elementoId:this.hpElemento, tipo:this.hpTipo, descripcion:this.hpDescripcion.trim(), razonamiento:{aspecto:'Por validar', cambio:'Por validar', manifestacion:this.hpDescripcion.trim()}, indicador:this.hpNecesidad.trim(), lineaBase:'POR_DEFINIR', fuente:'POR_DEFINIR', periodicidad:'POR_DEFINIR', tipoUmbral:'EVENTO', umbral:'POR_DEFINIR'});
-    this.criterios[id] = this.hpNecesidad.trim(); this.hechosPriorizados = [...this.hechosPriorizados,id];
+    this.criterios[id] = this.hpNecesidad.trim(); this.hechosSeleccionados = [...this.hechosSeleccionados,id];
     this.hpDescripcion = ''; this.hpNecesidad = '';
   }
   actualizarVinculo(f: FichaCatalogo, id: string, texto: string): void {
@@ -285,9 +306,9 @@ export class RadarVigilanciaComponent implements OnInit {
   elementosVisibles(f: FichaCatalogo) {
     const todos = this.getElementosEscenario(f);
     if (!this.pdrcVinculado || this.mostrarTodosElementos) return todos;
-    return todos.filter(e => !e.justificacion.startsWith('Candidato del PDRC') || this.elementosPriorizados.includes(e.ficha.id));
+    return todos.filter(e => !e.justificacion.startsWith('Candidato del PDRC') || this.elementosSeleccionados.includes(e.ficha.id));
   }
-  get candidatos(): HechoPrecursor[] { return this.getHechos(this.fichaActiva).filter(h => this.elementosPriorizados.includes(h.elementoId)); }
+  get candidatos(): HechoPrecursor[] { return this.getHechos(this.fichaActiva).filter(h => this.elementosSeleccionados.includes(h.elementoId)); }
   elementoResaltado: string | null = null;
   hechoRazonamiento: string | null = null;
   senalEnRevision: SenalHorizonte | null = null;    // señal devuelta desde el Paso 2
@@ -312,7 +333,7 @@ export class RadarVigilanciaComponent implements OnInit {
   seleccionarFicha(ficha: FichaCatalogo | null): void {
     this.fichaActiva = ficha;
     this.mostrarTodosElementos = false; this.hpElemento = "";
-    this.elementosPriorizados = []; this.hechosPriorizados = []; this.prioridades = {}; this.necesidades = {}; this.criterios = {};
+    this.elementosSeleccionados = []; this.hechosSeleccionados = []; this.criterios = {};
     this.elementoResaltado = null;
     this.hechoRazonamiento = null;
   }
@@ -342,8 +363,8 @@ export class RadarVigilanciaComponent implements OnInit {
     const hs = this.getHechos(ficha);
     return [
       d.insumos.length > 0,
-      ficha?.id === this.fichaActiva?.id && this.elementosPriorizados.length > 0,
-      ficha?.id === this.fichaActiva?.id && this.hechosPriorizados.length > 0
+      ficha?.id === this.fichaActiva?.id && this.elementosSeleccionados.length > 0,
+      ficha?.id === this.fichaActiva?.id && this.hechosSeleccionados.length > 0
     ];
   }
 
@@ -452,7 +473,7 @@ export class RadarVigilanciaComponent implements OnInit {
     this.agregarHoja(libro, 'Insumos del plan', ['Territorio', 'Escenario', 'Instrumento', 'Horizonte', 'Tipo de insumo', 'Información'],
       (d?.insumos ?? []).map(i => [this.selectedRegion, f.titulo, d?.instrumento, d?.horizonte, i.tipo, i.informacion]));
     this.agregarHoja(libro, 'Diseño', ['Territorio', 'Escenario', 'Elemento de futuro', 'HP', 'Hecho precursor', 'Tipo', 'Procedencia', 'Necesidad de información y criterio preliminar de observación'],
-      this.getHechos(f).filter(h => this.hechosPriorizados.includes(h.id)).map(h => [this.selectedRegion, f.titulo, this.getTituloElemento(h.elementoId), h.id, h.descripcion, h.tipo, this.getTituloElemento(h.elementoId), this.criterios[h.id] || h.indicador]));
+      this.getHechos(f).filter(h => this.hechosSeleccionados.includes(h.id)).map(h => [this.selectedRegion, f.titulo, this.getTituloElemento(h.elementoId), h.id, h.descripcion, h.tipo, this.getTituloElemento(h.elementoId), this.criterios[h.id] || h.indicador]));
     await this.guardarExcel(libro, 'matriz-diseno-vigilancia.xlsx');
   }
 
@@ -460,7 +481,7 @@ export class RadarVigilanciaComponent implements OnInit {
     if (!this.puedeIniciar || !this.fichaActiva) { return; }
     this.limpiarAnalisis();
     this.fichaVigilada = this.fichaActiva;
-    this.idsVigilados = [...this.hechosPriorizados];
+    this.idsVigilados = [...this.hechosSeleccionados];
     this.valoraciones = JSON.parse(JSON.stringify(this.valoracionesGuardadas));
 
     this.actualizarHechosVigilados();
@@ -1056,7 +1077,7 @@ export class RadarVigilanciaComponent implements OnInit {
   get puedeIrAPaso4(): boolean { return !!this.fichaVigilada; }
   getValoracion(id: string): ValoracionHecho {
     if (!this.valoraciones[id]) {
-      this.valoraciones[id] = { estado: 'PENDIENTE', criticidad: 'Crítica', evidenciaIds: [], justificacion: '', ruptura: false, actualizacion: '' };
+      this.valoraciones[id] = { estado: 'PENDIENTE', evidenciaIds: [], justificacion: '', ruptura: false, actualizacion: '' };
     }
     return this.valoraciones[id];
   }
@@ -1072,7 +1093,7 @@ export class RadarVigilanciaComponent implements OnInit {
     if (!region || !this.hechosVigilados.some(h => h.id === hechoId)) { return; }
     this.guardandoValoracion = hechoId;
     delete this.mensajeValoracion[hechoId];
-    this.catalogo.guardarValoracion(region, hechoId, JSON.parse(JSON.stringify({...v, criticidad: 'Crítica'}))).subscribe({
+    this.catalogo.guardarValoracion(region, hechoId, JSON.parse(JSON.stringify({estado: v.estado, evidenciaIds: v.evidenciaIds, justificacion: v.justificacion, ruptura: v.ruptura, actualizacion: v.actualizacion}))).subscribe({
       next: guardada => {
         this.guardandoValoracion = null;
         if (this.selectedRegion !== region || this.valoraciones[hechoId] !== v) { return; }
@@ -1112,10 +1133,10 @@ export class RadarVigilanciaComponent implements OnInit {
   get totalValorados(): number { return this.hechosVigilados.filter(h => this.valoracionCompleta(h.id)).length; }
   get totalActivados(): number { return this.hechosVigilados.filter(h => ['AMARILLO', 'NARANJA', 'ROJO'].includes(this.estadoHecho(h.id))).length; }
   get tasaActivacion(): number | null {
-    return this.totalValorados > 0 ? this.totalActivados / this.totalValorados : null;
+    return (this.alerta ?? this.resultado)?.indicadores?.tasa_activacion ?? (this.totalValorados > 0 ? this.totalActivados / this.totalValorados : null);
   }
-  get cobertura(): number { return this.hechosVigilados.length ? this.totalValorados / this.hechosVigilados.length : 0; }
-  get intensidad(): number | null { const puntos: Record<string, number> = {VERDE:0, AMARILLO:1, NARANJA:2, ROJO:3, PENDIENTE:0}; return this.totalValorados ? this.hechosVigilados.reduce((n,h) => n + puntos[this.estadoHecho(h.id)], 0) / (3 * this.totalValorados) : null; }
+  get cobertura(): number | null { return (this.alerta ?? this.resultado)?.indicadores?.cobertura ?? (this.hechosVigilados.length ? this.totalValorados / this.hechosVigilados.length : null); }
+  get intensidad(): number | null { const puntos: Record<string, number> = {VERDE:0, AMARILLO:1, NARANJA:2, ROJO:3, PENDIENTE:0}; return (this.alerta ?? this.resultado)?.indicadores?.intensidad ?? (this.totalValorados ? this.hechosVigilados.reduce((n,h) => n + puntos[this.estadoHecho(h.id)], 0) / (3 * this.totalValorados) : null); }
   get alertaCritica(): boolean { return this.hechosVigilados.some(h => this.valoracionCompleta(h.id) && (this.getValoracion(h.id).ruptura || this.estadoHecho(h.id) === 'ROJO')); }
   get etiquetaRevision(): string { return this.alertaCritica ? 'Revisión prioritaria por estado rojo o ruptura' : this.tasaActivacion === null ? 'Evaluación pendiente' : this.tasaActivacion > 0.5 || (this.intensidad ?? 0) >= 1/3 ? 'Requiere revisión integrada' : 'Revisar dirección de las señales'; }
   etiquetaEstado(e: NivelAlerta): string {
@@ -1123,7 +1144,7 @@ export class RadarVigilanciaComponent implements OnInit {
   }
   valoracionSinCambios(id: string): boolean {
     const v = this.getValoracion(id), g = this.valoracionesGuardadas[id];
-    const campos = (x: ValoracionHecho) => JSON.stringify([x.estado, x.criticidad, [...x.evidenciaIds].sort(), x.justificacion, x.ruptura, x.actualizacion]);
+    const campos = (x: ValoracionHecho) => JSON.stringify([x.estado, [...x.evidenciaIds].sort(), x.justificacion, x.ruptura, x.actualizacion]);
     return g ? campos(v) === campos(g) : v.estado === 'PENDIENTE' && !v.evidenciaIds.length && !v.justificacion && !v.actualizacion && !v.ruptura ;
   }
   comunicarAlerta(emitir = true): void {
@@ -1271,10 +1292,18 @@ export class RadarVigilanciaComponent implements OnInit {
     this.agregarHoja(libro, 'Escaneo del horizonte', ['ID', 'Fecha', 'Título', 'Descripción', 'Fuente', 'Estado', 'Relevancia', 'Persistencia', 'Impacto'], this.getSenales().map(s => [s.id, s.fecha, s.titulo, s.descripcion, s.fuente, s.estado, s.evaluacion?.relevancia, s.evaluacion?.persistencia, s.evaluacion?.impacto]));
     await this.guardarExcel(libro, 'matriz-busqueda-captacion.xlsx');
   }
+  private agregarIndicadores(libro: ExcelJS.Workbook): void {
+    const hoja = this.agregarHoja(libro, 'Indicadores', ['Indicador', 'Valor'], [
+      ['Hechos vigilados', this.hechosVigilados.length], ['Hechos evaluables', this.totalValorados],
+      ['Hechos activados', this.totalActivados], ['Cobertura', this.cobertura ?? 'N/D'],
+      ['Activación', this.tasaActivacion ?? 'N/D'], ['Intensidad', this.intensidad ?? 'N/D']]);
+    [5, 6, 7].forEach(r => hoja.getCell('B' + r).numFmt = '0.00%');
+  }
   async exportarReporte(): Promise<void> {
     if (!this.fichaVigilada) { return; }
     const libro = new ExcelJS.Workbook();
-    this.agregarHoja(libro, 'Radar', ['Escenario', 'HP', 'Hecho precursor', 'Territorio', 'Estado', 'Criticidad', 'Interpretación', 'Posición radial (visual)'], this.elementos.map(e => [this.fichaVigilada?.titulo, e.id, e.titulo, e.territorio, this.etiquetaEstado(e.alerta), this.getValoracion(e.id).criticidad, e.descripcion, e.distanciaCentro]));
+    this.agregarHoja(libro, 'Radar', ['Escenario', 'HP', 'Hecho precursor', 'Territorio', 'Estado', 'Interpretación', 'Posición radial (visual)'], this.elementos.map(e => [this.fichaVigilada?.titulo, e.id, e.titulo, e.territorio, this.etiquetaEstado(e.alerta), e.descripcion, e.distanciaCentro]));
+    this.agregarIndicadores(libro);
     await this.guardarExcel(libro, 'reporte-radar-vigilancia.xlsx');
   }
   async descargarRetroalimentacion(): Promise<void> {
@@ -1312,27 +1341,28 @@ export class RadarVigilanciaComponent implements OnInit {
         set('A' + r, 'Estado ' + (h?.id ?? '')); set('B' + r, h ? this.etiquetaEstado(this.estadoHecho(h.id)) : ''); set('F' + r, alerta.situacion);
         set('B' + (r + 1), v?.justificacion ?? ''); set('F' + (r + 1), alerta.accion); set('B' + (r + 2), h && this.valoracionCompleta(h.id) ? (v?.ruptura ? 'Identificado' : 'No identificado') : 'Pendiente'); set('F' + (r + 2), v?.actualizacion ?? '');
       });
+      set('G47', 'Justificación');
       for (let i = 0; i < 5; i++) {
         const h = hs[i], r = 48 + i;
         const v = h ? this.getValoracion(h.id) : null, estado = h ? this.estadoHecho(h.id) : 'PENDIENTE';
         const ev = h ? this.getEvidencias(h.id).filter(e => v?.evidenciaIds.includes(e.id)) : [];
-        set('A' + r, h?.id ?? ''); set('B' + r, h?.descripcion ?? ''); set('C' + r, h?.indicador ?? ''); set('D' + r, ev.map(e => e.valorIndicador ?? e.hallazgo).join('; ')); set('E' + r, h ? this.etiquetaEstado(estado) : ''); set('G' + r, v?.criticidad ?? ''); set('H' + r, h ? 'PROTOTIPO · verificar fuente' : '');
+        set('A' + r, h?.id ?? ''); set('B' + r, h?.descripcion ?? ''); set('C' + r, h?.indicador ?? ''); set('D' + r, ev.map(e => e.valorIndicador ?? e.hallazgo).join('; ')); set('E' + r, h ? this.etiquetaEstado(estado) : ''); set('G' + r, v?.justificacion ?? ''); set('H' + r, h ? 'PROTOTIPO · verificar fuente' : '');
         hoja.getCell('F' + r).value = { formula: `IF(A${r}="","",IF(E${r}="Pendiente","Pendiente",IF(OR(E${r}="Amarillo",E${r}="Naranja",E${r}="Rojo"),"Sí","No")))`, result: !h ? '' : estado === 'PENDIENTE' ? 'Pendiente' : estado === 'VERDE' ? 'No' : 'Sí' };
         // No conservar colores de estados ilustrativos de la plantilla.
         hoja.getCell('E' + r).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: ({ VERDE: 'FFD1FAE5', AMARILLO: 'FFFEF3C7', NARANJA: 'FFFED7AA', ROJO: 'FFFECACA', PENDIENTE: 'FFE2E8F0' })[estado] } };
       }
       // Matriz de resumen limitada al diseño actual (4 HP); detalle ampliable más abajo.
       set('B56', hs.length); set('B57', this.totalActivados); set('E56', 'Total de hechos del escenario seleccionado.'); set('E57', 'Amarillo, naranja o rojo; excluye pendientes.');
-      if (this.tasaActivacion === null) { set('B58', 'No calculable'); set('B61', 'Evaluación parcial'); }
-      else { hoja.getCell('B58').value = { formula: 'IF(B56=0,0,B57/B56)', result: this.tasaActivacion }; hoja.getCell('B58').numFmt = '0.0%'; set('B61', 'POR_DEFINIR'); }
-      set('E58', 'Tasa descriptiva; no es probabilidad. Solo se calcula cuando todos los HP están valorados.'); set('B62', alerta.situacion); set('E62', alerta.interpretacion); set('B63', alerta.accion); set('E63', this.etiquetaRevision);
+      if (this.tasaActivacion === null) { set('B58', 'N/D'); set('B61', 'Evaluación parcial'); }
+      else { hoja.getCell('B58').value = this.tasaActivacion; hoja.getCell('B58').numFmt = '0.0%'; set('B61', 'POR_DEFINIR'); }
+      set('E58', 'Tasa descriptiva; no es probabilidad. Denominador: hechos evaluables, incluso con cobertura parcial.'); set('B62', alerta.situacion); set('E62', alerta.interpretacion); set('B63', alerta.accion); set('E63', this.etiquetaRevision);
       set('A65', this.alerta ? 'Alerta registrada en el prototipo; difusión institucional pendiente.' : 'Resultados de vigilancia sin alerta emitida.');
       set('A71', (this.alerta ? 'Alerta registrada: ' : 'Resultado sin alerta: ') + this.etiquetaEstado(alerta.nivel) + ' · ' + alerta.fecha + ' · ' + alerta.id);
       this.agregarTabla(hoja, 73, ['HP', 'Elemento de futuro', 'Tipo', 'Hecho precursor', 'Indicador', 'Línea base', 'Fuente', 'Periodicidad', 'Umbral'], hs.map(h => [h.id, this.getTituloElemento(h.elementoId), h.tipo, h.descripcion, h.indicador, h.lineaBase, h.fuente, h.periodicidad, h.umbral]));
       let pos = 75 + hs.length;
       this.agregarTabla(hoja, pos, this.headersPerfil, this.filasPerfiles()); pos += this.filasPerfiles().length + 3;
       this.agregarTabla(hoja, pos, this.headersEvidencia, this.filasEvidencias()); pos += this.filasEvidencias().length + 3;
-      this.agregarTabla(hoja, pos, ['HP', 'Estado', 'Criticidad', 'Evidencia seleccionada (IDs)', 'Justificación', 'Ruptura', 'Corte'], hs.map(h => { const v = this.getValoracion(h.id); return [h.id, this.etiquetaEstado(this.estadoHecho(h.id)), v.criticidad, v.evidenciaIds.join('; '), v.justificacion, this.valoracionCompleta(h.id) ? (v.ruptura ? 'Sí' : 'No') : 'Pendiente', v.actualizacion]; }));
+      this.agregarTabla(hoja, pos, ['HP', 'Estado', 'Evidencia seleccionada (IDs)', 'Justificación', 'Ruptura', 'Corte'], hs.map(h => { const v = this.getValoracion(h.id); return [h.id, this.etiquetaEstado(this.estadoHecho(h.id)), v.evidenciaIds.join('; '), v.justificacion, this.valoracionCompleta(h.id) ? (v.ruptura ? 'Sí' : 'No') : 'Pendiente', v.actualizacion]; }));
       for (let i = 9; i <= 13; i++) { hoja.getColumn(i).width = 28; }
       entidad.getCell('D5').value = d?.instrumento ?? ''; entidad.getCell('B8').value = f.id; entidad.getCell('D8').value = alerta.id;
       // Completar también los campos marcados obligatorios omitidos en la fórmula original.
@@ -1349,6 +1379,7 @@ export class RadarVigilanciaComponent implements OnInit {
       }
       const guia = libro.getWorksheet('Guia');
       if (guia) { guia.getCell('D16').value = 'Complete Fase4_Entidad y cargue el mismo archivo en el módulo de vigilancia.'; }
+      this.agregarIndicadores(libro);
       libro.calcProperties.fullCalcOnLoad = true;
       await this.guardarExcel(libro, 'Formato_retroalimentacion_vigilancia_estrategica_ONP.xlsx');
     } catch { this.errorExcel = 'No se pudo preparar el formato. Comprueba que el Excel original esté en assets/formatos.'; }
